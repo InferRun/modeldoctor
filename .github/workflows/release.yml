@@ -163,12 +163,8 @@ jobs:
       - name: Bundle one-click installer and matching app/runner tags
         run: |
           set -euo pipefail
-          staging=$(mktemp -d)
-          mkdir -p "$staging/deploy"
-          cp install.sh "$staging/"
-          cp -R deploy/compose deploy/charts deploy/offline "$staging/deploy/"
-          printf 'MD_VERSION=%s\nRUNNER_TAG=%s\n' "$GITHUB_REF_NAME" "$RUNNER_TAG" > "$staging/release.env"
-          tar -czf "dist/release/modeldoctor-installer-${GITHUB_REF_NAME}.tar.gz" -C "$staging" .
+          MD_VERSION="$GITHUB_REF_NAME" MD_REGISTRY="$SWR_REGISTRY/$SWR_PROJECT" \
+            ./tools/package-installer.sh "dist/release/modeldoctor-installer-${GITHUB_REF_NAME}.tar.gz"
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2

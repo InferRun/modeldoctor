@@ -3,6 +3,7 @@ import collections
 import json
 import os
 from pathlib import Path
+import shutil
 import signal
 import subprocess
 import sys
@@ -34,12 +35,25 @@ def stream(pipe, lines):
         lines.append(line.decode(errors="replace").rstrip())
 
 
+def prepare_tau3(directory, env, root=Path("/opt/tau2"), template=Path("/usr/local/share/tau2-config.py")):
+    # The command patches this file in-place. A container can outlive many jobs.
+    shutil.copyfile(template, root / "src/tau2/config.py")
+    data = directory / "data"
+    (data / "simulations").mkdir(parents=True)
+    for source in (root / "data").iterdir():
+        if source.name != "simulations":
+            (data / source.name).symlink_to(source)
+    env["TAU2_DATA_DIR"] = str(data)
+
+
 def execute(job, directory):
     for alias, content in job["files"].items():
         if Path(alias).name != alias or alias in ("", ".", ".."):
             raise ValueError("invalid input alias")
         (directory / alias).write_text(content)
     env = {**os.environ, **job["env"], "PYTHONPATH": os.getcwd() + os.pathsep + os.getenv("PYTHONPATH", "")}
+    if TOOL == "tau3":
+        prepare_tau3(directory, env)
     process = subprocess.Popen(
         [sys.executable, "-m", "runner"], cwd=directory, env=env,
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True,

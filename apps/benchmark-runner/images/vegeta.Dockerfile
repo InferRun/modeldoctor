@@ -1,23 +1,18 @@
 # syntax=docker/dockerfile:1.6
-# vegeta runner — our thin wrapper on top of the stable base image.
-# Rebuild whenever runner/ changes; the base is pulled from the registry cache.
-# To bump vegeta: run `./tools/build-base-images.sh vegeta`, then update the
-# tag below and update VEGETA_VERSION in build-base-images.sh.
-FROM ghcr.io/weetime/md-base-vegeta:12.13.0
+# Use the target architecture for both the interpreter and the static binary.
+FROM scratch AS binary-amd64
+ADD --checksum=sha256:e8759ce45c14e18374bdccd3ba6068197bc3a9f9b7e484db3837f701b9d12e61 https://github.com/tsenart/vegeta/releases/download/v12.13.0/vegeta_12.13.0_linux_amd64.tar.gz /vegeta.tar.gz
+FROM scratch AS binary-arm64
+ADD --checksum=sha256:950381173a5575e25e8e086f36fc03bf65d61a2433329b48e41e1cb5e4133bba https://github.com/tsenart/vegeta/releases/download/v12.13.0/vegeta_12.13.0_linux_arm64.tar.gz /vegeta.tar.gz
+FROM binary-${TARGETARCH} AS binary
 
+FROM python:3.11-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
-
-# Runner deps BEFORE `COPY runner` so editing runner/ doesn't bust this layer
-# and reinstall on every image rebuild. boto3 = the wrapper's only declared
-# dep (pyproject.toml); requests is pinned defensively for transitive importers.
 RUN pip install --no-cache-dir --disable-pip-version-check 'requests>=2.31,<3' 'boto3>=1.34,<2'
-
-COPY runner runner
-
-RUN useradd --create-home --shell /sbin/nologin runner \
-    && chown -R runner:runner /app
+RUN --mount=from=binary,source=/vegeta.tar.gz,target=/tmp/vegeta.tar.gz \
+    tar -xzf /tmp/vegeta.tar.gz -C /usr/local/bin vegeta && vegeta --version
+RUN useradd --create-home --shell /sbin/nologin runner && chown runner:runner /app
+COPY --chown=runner:runner runner runner
 USER runner
-
-# vegeta is invoked via /bin/sh -c '<pipeline>' argv produced by
-# packages/tool-adapters/src/vegeta/runtime.ts.
 ENTRYPOINT ["python", "-m", "runner"]

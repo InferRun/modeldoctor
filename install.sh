@@ -17,7 +17,7 @@ usage() {
   --context NAME     Explicit Kubernetes context
   --values FILE      Helm overrides
   --registry HOST    Internal registry for offline Helm installations
-Docker configuration: MD_PROJECT, MD_STATE, MD_PORT, MD_TOOLS, MD_STORAGE, MD_VERSION, RUNNER_TAG.
+Docker configuration: MD_PROJECT, MD_STATE, MD_PORT, MD_TOOLS, MD_STORAGE, MD_VERSION, RUNNER_TAG, MD_REGISTRY.
 HELP
 }
 while (( $# )); do
@@ -41,9 +41,13 @@ done
 # A release ships an immutable app + runner version pair. Never eval a supplied env file.
 read_setting() { awk -v key="$2" 'index($0,key"=")==1 {print substr($0,length(key)+2);exit}' "$1"; }
 if [[ -f "$root/release.env" ]]; then
+  MD_REGISTRY=${MD_REGISTRY:-$(read_setting "$root/release.env" MD_REGISTRY)}
   MD_VERSION=${MD_VERSION:-$(read_setting "$root/release.env" MD_VERSION)}
   RUNNER_TAG=${RUNNER_TAG:-$(read_setting "$root/release.env" RUNNER_TAG)}
 fi
+registry_path=${MD_REGISTRY:-swr.cn-north-4.myhuaweicloud.com/modeldoctor}
+registry_path=${registry_path%/}
+[[ $registry_path = */?* && $registry_path != *://* ]] || die "Use MD_REGISTRY=host/project"
 if [[ $mode = k8s ]]; then
   [[ -n $context ]] || die "Use --context NAME"
   command -v helm >/dev/null || die "Helm required"
@@ -67,8 +71,11 @@ if [[ $mode = k8s ]]; then
     done
     overrides+=(-f "$tmp/values.yaml" --set benchmarks.hf.offline=true)
   elif [[ -n ${MD_VERSION:-} && -n ${RUNNER_TAG:-} ]]; then
-    repo=${RUNNER_REPO:-swr.cn-north-4.myhuaweicloud.com/modeldoctor}
-    overrides+=(--set-string "image.tag=$MD_VERSION" --set-string "benchmarks.runnerImages.guidellm=$repo/md-runner-guidellm:$RUNNER_TAG" --set-string "benchmarks.runnerImages.vegeta=$repo/md-runner-vegeta:$RUNNER_TAG")
+    repo=${RUNNER_REPO:-$registry_path}
+    overrides+=(--set-string "image.registry=${registry_path%%/*}" --set-string "image.repository=${registry_path#*/}/modeldoctor" --set-string "image.tag=$MD_VERSION")
+    for tool in guidellm vegeta aiperf evalscope tau3; do
+      overrides+=(--set-string "benchmarks.runnerImages.$tool=$repo/md-runner-$tool:$RUNNER_TAG")
+    done
   elif [[ -z $values ]]; then
     die "Supply release.env, MD_VERSION and RUNNER_TAG, or --values"
   fi
@@ -142,8 +149,8 @@ if [[ ! -e $config ]]; then
     fi
     : "${MD_VERSION:?Release version required}" "${RUNNER_TAG:?Runner tag required}"
     cat >"$config" <<ENV
-APP_IMAGE=${APP_IMAGE:-swr.cn-north-4.myhuaweicloud.com/modeldoctor/modeldoctor:$MD_VERSION}
-RUNNER_REPO=${RUNNER_REPO:-swr.cn-north-4.myhuaweicloud.com/modeldoctor}
+APP_IMAGE=${APP_IMAGE:-$registry_path/modeldoctor:$MD_VERSION}
+RUNNER_REPO=${RUNNER_REPO:-$registry_path}
 RUNNER_TAG=$RUNNER_TAG
 MD_TOOLS=${MD_TOOLS:-guidellm,vegeta}
 MD_STORAGE=${MD_STORAGE:-local}

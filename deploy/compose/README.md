@@ -2,6 +2,28 @@
 
 在发行包解压目录或仓库根目录运行命令。Docker 版支持单个可信团队、单 API 实例。多租户、作业隔离和并行调度请使用 Helm。单机版各工具有独立的常驻 Worker，每个 Worker 一次只执行一项任务。应用无需挂载宿主 Docker Socket。
 
+## 使用 SWR 双架构镜像
+
+在源码目录执行以下命令，或把三个变量写入发行包的 `release.env`。Docker 和 Kubernetes 均按节点架构选择镜像。私有仓库需要先登录，Kubernetes 另需在目标命名空间配置 `imagePullSecrets`。
+
+```bash
+export MD_REGISTRY=swr.cn-north-4.myhuaweicloud.com/runner
+export MD_VERSION=375-eed62231
+export RUNNER_TAG=375-eed62231
+```
+
+首次安装默认启用 GuideLLM 和 Vegeta。该版本另提供 AIPerf、EvalScope 和 Tau3。Docker 可设置 `MD_TOOLS=guidellm,vegeta,aiperf,evalscope,tau3`，Helm 可在 values 文件设置 `benchmarks.enabledTools`。Omni 需要另行提供镜像。
+
+### 从源码发布
+
+在干净的 Git 提交上设置上述变量，换用未占用的版本号，登录仓库后执行以下命令。构建机需有 Docker Buildx、Python 3 和两种 Linux 架构的执行能力。打包脚本读取 HEAD 中已提交的安装文件。
+
+```bash
+./tools/build-app-image.sh --tag "$MD_VERSION" --push
+./tools/build-runner-images.sh --push
+./tools/package-installer.sh
+```
+
 ## 安装 Docker 版
 
 准备 Bash、Docker Engine 或 Docker Desktop、Compose v2.20 及以上、OpenSSL、tar 和 sha256sum 或 shasum。使用 Linux 容器，架构为 amd64 或 arm64。目标平台必须具备所选工具的原生镜像。

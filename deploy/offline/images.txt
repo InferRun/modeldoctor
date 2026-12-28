@@ -21,9 +21,8 @@ core __MC_IMAGE__
 core __CURL_IMAGE__
 core swr.cn-north-4.myhuaweicloud.com/modeldoctor/md-runner-guidellm:__RUNNER_TAG__
 core swr.cn-north-4.myhuaweicloud.com/modeldoctor/md-runner-vegeta:__RUNNER_TAG__
-# tier=full —— 额外的评测/多模态工具,镜像体积很大(evalscope 基础镜像内置约 866MB 数据集,
+# tier=full —— 额外的评测工具,镜像体积很大(evalscope 基础镜像内置约 866MB 数据集,
 # aiperf 约 672MB),现场带宽/介质容量不足时可以只要 core
 full swr.cn-north-4.myhuaweicloud.com/modeldoctor/md-runner-evalscope:__RUNNER_TAG__
 full swr.cn-north-4.myhuaweicloud.com/modeldoctor/md-runner-aiperf:__RUNNER_TAG__
 full swr.cn-north-4.myhuaweicloud.com/modeldoctor/md-runner-tau3:__RUNNER_TAG__
-full swr.cn-north-4.myhuaweicloud.com/modeldoctor/md-runner-vllm-omni-bench:__RUNNER_TAG__

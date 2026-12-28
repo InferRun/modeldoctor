@@ -10,6 +10,12 @@ set -euo pipefail
 
 REGISTRY="${REGISTRY:-swr.cn-north-4.myhuaweicloud.com}"
 PROJECT="${PROJECT:-modeldoctor}"
+if [[ -n ${MD_REGISTRY:-} ]]; then
+  prefix=${MD_REGISTRY%/}
+  [[ $prefix = */?* && $prefix != *://* ]] || { echo "Use MD_REGISTRY=host/project" >&2; exit 2; }
+  REGISTRY=${prefix%%/*}
+  PROJECT=${prefix#*/}
+fi
 IMAGE_NAME="${IMAGE_NAME:-modeldoctor}"
 PLATFORMS="${PLATFORMS:-linux/amd64,linux/arm64}"
 TAG=""
@@ -73,7 +79,6 @@ if [[ "$PUSH" -eq 0 ]]; then
   exit 0
 fi
 
-ARCH_TAGS=()
 for platform in "${PLATFORM_ARR[@]}"; do
   arch="${platform##*/}"
   arch_tag="${REPO}:${TAG}-${arch}"
@@ -83,20 +88,9 @@ for platform in "${PLATFORM_ARR[@]}"; do
     --tag "$arch_tag" \
     --provenance=false \
     --sbom=false \
-    --push \
+    --output type=registry,oci-mediatypes=false \
     "$ROOT"
-  ARCH_TAGS+=("$arch_tag")
 done
 
 echo "==> 合成 manifest list ${REPO}:${TAG}"
-docker manifest rm "${REPO}:${TAG}" >/dev/null 2>&1 || true
-docker manifest create "${REPO}:${TAG}" "${ARCH_TAGS[@]}"
-for platform in "${PLATFORM_ARR[@]}"; do
-  arch="${platform##*/}"
-  docker manifest annotate "${REPO}:${TAG}" "${REPO}:${TAG}-${arch}" \
-    --os "${platform%%/*}" --arch "$arch"
-done
-docker manifest push "${REPO}:${TAG}"
-
-echo "==> 完成: ${REPO}:${TAG}"
-docker manifest inspect "${REPO}:${TAG}" | head -40
+"$ROOT/tools/publish-platforms.sh" "${REPO}:${TAG}" "${PLATFORM_ARR[@]}"

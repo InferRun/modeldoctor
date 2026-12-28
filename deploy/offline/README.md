@@ -25,8 +25,7 @@
 
 - **core** —— 最小可用:应用镜像 + 内置依赖(Postgres、MinIO、mc、helm-test 用的 curl)
   + 性能压测主路径两个工具(guidellm、vegeta)。**磁盘占用约 2–3GB。**
-- **full** —— `core` 的超集(不是增量),额外带上 evalscope、aiperf、tau3、
-  vllm-omni-bench 四个 runner。这几个镜像体积很大——evalscope 基础镜像内置约 866MB
+- **full** —— `core` 的超集(不是增量),额外带上 evalscope、aiperf、tau3 三个 runner。这几个镜像体积很大——evalscope 基础镜像内置约 866MB
   数据集,aiperf 约 672MB——**磁盘占用约 15GB+**,现场带宽或介质容量紧张时优先只带 `core`,
   后续需要再单独跑一次 `--tier full` 补发。
 
