@@ -33,8 +33,8 @@ import {
   type BenchmarkWithRelations,
   type UpdateBenchmarkInput,
 } from "./benchmark.repository.js";
-import { IN_PROGRESS_STATES, isInProgressStatus, TERMINAL_STATES } from "./constants.js";
-import { K8sBenchmarkRunner } from "./k8s/k8s-benchmark-runner.js";
+import { BenchmarkRunner } from "./benchmark-runner.js";
+import { isInProgressStatus, TERMINAL_STATES } from "./constants.js";
 import { imageForTool } from "./k8s/runner-images.js";
 import { readP95LatencyMs } from "./metrics.js";
 import { isResumable } from "./resumable.js";
@@ -51,7 +51,7 @@ export class BenchmarkService {
 
   constructor(
     private readonly repo: BenchmarkRepository,
-    private readonly runner: K8sBenchmarkRunner,
+    private readonly runner: BenchmarkRunner,
     private readonly config: ConfigService<Env, true>,
     private readonly connections: ConnectionService,
     private readonly templates: BenchmarkTemplateRepository,
@@ -104,6 +104,18 @@ export class BenchmarkService {
 
   async create(userId: string, req: CreateBenchmarkRequest): Promise<Benchmark> {
     const conn = await this.connections.getOwnedDecrypted(userId, req.connectionId);
+    if (
+      this.config.get("BENCHMARK_DRIVER", { infer: true }) === "compose" &&
+      !this.config.get("COMPOSE_TOOLS", { infer: true })?.split(",").includes(req.tool)
+    ) {
+      throw new BadRequestException(`Runner is not installed: ${req.tool}`);
+    }
+    if (
+      this.config.get("BENCHMARK_DRIVER", { infer: true }) === "k8s" &&
+      imageForTool(req.tool as ToolName, this.config) === "modeldoctor.invalid/not-installed:0"
+    ) {
+      throw new BadRequestException(`Runner is not installed: ${req.tool}`);
+    }
     const adapter = byTool(req.tool as ToolName);
 
     // 1. Validate scenario × tool compatibility before zod parse — gives a
@@ -230,6 +242,30 @@ export class BenchmarkService {
     return await this.start(created.id);
   }
 
+  async prepareCommand(row: BenchmarkWithRelations) {
+    if (!row.userId || !row.connectionId)
+      throw new BadRequestException("Connection no longer exists");
+    const conn = await this.connections.getOwnedDecrypted(row.userId, row.connectionId);
+    const adapter = byTool(row.tool as ToolName);
+    const userSimulator = await this.resolveUserSimulator(row.scenario, row.tool, row.params);
+    const evaluator = await this.resolveEvaluator(row.scenario, row.tool);
+    return adapter.buildCommand({
+      runId: row.id,
+      params: row.params,
+      connection: {
+        baseUrl: conn.baseUrl,
+        apiKey: conn.apiKey,
+        model: conn.model,
+        customHeaders: conn.customHeaders,
+        queryParams: conn.queryParams,
+        tokenizerHfId: conn.tokenizerHfId,
+        prometheusDatasource: conn.prometheusDatasource,
+      },
+      ...(userSimulator ? { userSimulator } : {}),
+      ...(evaluator ? { evaluator } : {}),
+    });
+  }
+
   async start(benchmarkId: string, opts?: { resume?: boolean }): Promise<Benchmark> {
     const row = await this.repo.findById(benchmarkId);
     if (!row) throw new NotFoundException(`Benchmark ${benchmarkId} not found`);
@@ -239,30 +275,15 @@ export class BenchmarkService {
 
     let handle: string;
     try {
-      const conn = await this.connections.getOwnedDecrypted(row.userId, row.connectionId);
-      const adapter = byTool(row.tool as ToolName);
-      const userSimulator = await this.resolveUserSimulator(row.scenario, row.tool, row.params);
-      const evaluator = await this.resolveEvaluator(row.scenario, row.tool);
-      const buildResult = adapter.buildCommand({
-        runId: row.id,
-        params: row.params,
-        connection: {
-          baseUrl: conn.baseUrl,
-          apiKey: conn.apiKey,
-          model: conn.model,
-          customHeaders: conn.customHeaders,
-          queryParams: conn.queryParams,
-          tokenizerHfId: conn.tokenizerHfId,
-          prometheusDatasource: conn.prometheusDatasource,
-        },
-        ...(userSimulator ? { userSimulator } : {}),
-        ...(evaluator ? { evaluator } : {}),
-      });
+      const buildResult = await this.prepareCommand(row);
       const result = await this.runner.start({
         runId: row.id,
         tool: row.tool as ToolName,
         buildResult,
-        image: imageForTool(row.tool as ToolName, this.config),
+        image:
+          this.config.get("BENCHMARK_DRIVER", { infer: true }) === "compose"
+            ? row.tool
+            : imageForTool(row.tool as ToolName, this.config),
         resume: opts?.resume,
       });
       handle = result.handle;

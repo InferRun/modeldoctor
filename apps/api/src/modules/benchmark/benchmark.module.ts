@@ -19,6 +19,8 @@ import { BenchmarkRepository } from "./benchmark.repository.js";
 import { BenchmarkService } from "./benchmark.service.js";
 import { BenchmarkChartsService } from "./benchmark-charts.service.js";
 import { BenchmarkFilesController } from "./benchmark-files.controller.js";
+import { BenchmarkRunner } from "./benchmark-runner.js";
+import { ComposeRunner, WorkerGateway } from "./compose/worker-gateway.js";
 import { BenchmarkReconciler } from "./k8s/benchmark-reconciler.js";
 import { K8sBenchmarkRunner } from "./k8s/k8s-benchmark-runner.js";
 import { K8sJobWatcherService, type WatcherMode } from "./k8s/k8s-job-watcher.service.js";
@@ -31,6 +33,7 @@ import { PodLogStreamerPool } from "./k8s/pod-log-streamer-pool.js";
 import { DEFAULT_FATAL_WAITING_REASONS } from "./k8s/pod-state-reducer.js";
 import { PrefixCacheSnapshotService } from "./prefix-cache/prefix-cache-snapshot.service.js";
 import { SseHub } from "./sse/sse-hub.service.js";
+import { LocalReportStorage } from "./storage/local-report-storage.js";
 import { ReportLoader } from "./storage/report-loader.js";
 import { REPORT_STORAGE, type ReportStorage } from "./storage/report-storage.js";
 import { S3ReportStorage } from "./storage/s3-report-storage.js";
@@ -60,14 +63,16 @@ async function loadKubeConfig(config: ConfigService<Env, true>): Promise<KubeCon
     PrismaService,
     BenchmarkRepository,
     BenchmarkService,
+    WorkerGateway,
     BenchmarkChartsService,
     SseHub,
     PrefixCacheSnapshotService,
     {
-      // K8sBenchmarkRunner — existing wiring (unchanged from before).
-      provide: K8sBenchmarkRunner,
+      provide: BenchmarkRunner,
       inject: [ConfigService],
-      useFactory: async (config: ConfigService<Env, true>): Promise<K8sBenchmarkRunner> => {
+      useFactory: async (config: ConfigService<Env, true>): Promise<BenchmarkRunner> => {
+        if (config.get("BENCHMARK_DRIVER", { infer: true }) === "compose")
+          return new ComposeRunner();
         const ns =
           (config.get("BENCHMARK_K8S_NAMESPACE", { infer: true }) as string | undefined) ??
           "modeldoctor-benchmarks";
@@ -97,6 +102,9 @@ async function loadKubeConfig(config: ConfigService<Env, true>): Promise<KubeCon
       provide: REPORT_STORAGE,
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>): ReportStorage => {
+        const root = config.get("MD_OUTPUT_DIR", { infer: true });
+        if (root && config.get("BENCHMARK_DRIVER", { infer: true }) === "compose")
+          return new LocalReportStorage(root);
         return new S3ReportStorage({
           endpoint: config.get("S3_ENDPOINT", { infer: true }) as string,
           region: config.get("S3_REGION", { infer: true }) as string,
@@ -150,7 +158,10 @@ async function loadKubeConfig(config: ConfigService<Env, true>): Promise<KubeCon
       useFactory: async (
         config: ConfigService<Env, true>,
       ): Promise<Pick<import("@kubernetes/client-node").Log, "log">> => {
-        const mode = config.get("K8S_WATCHER_MODE", { infer: true }) as WatcherMode;
+        const mode: WatcherMode =
+          config.get("BENCHMARK_DRIVER", { infer: true }) === "compose"
+            ? "off"
+            : config.get("K8S_WATCHER_MODE", { infer: true });
         if (mode === "off") {
           // Tests / dev never call into real K8s — return a stub that throws if used.
           return {
@@ -187,7 +198,10 @@ async function loadKubeConfig(config: ConfigService<Env, true>): Promise<KubeCon
         storage: ReportStorage,
         pool: PodLogStreamerPool,
       ): Promise<K8sJobWatcherService> => {
-        const mode = config.get("K8S_WATCHER_MODE", { infer: true }) as WatcherMode;
+        const mode: WatcherMode =
+          config.get("BENCHMARK_DRIVER", { infer: true }) === "compose"
+            ? "off"
+            : config.get("K8S_WATCHER_MODE", { infer: true });
         const namespace = config.get("BENCHMARK_K8S_NAMESPACE", { infer: true }) as string;
         const waitingFatalGraceSec = config.get("WAITING_FATAL_GRACE_SEC", {
           infer: true,

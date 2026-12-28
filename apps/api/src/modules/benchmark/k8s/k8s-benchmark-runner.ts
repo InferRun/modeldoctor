@@ -1,34 +1,17 @@
 import type { BatchV1Api, CoreV1Api } from "@kubernetes/client-node";
-import { type BuildCommandResult, byTool, type ToolName } from "@modeldoctor/tool-adapters";
+import { byTool } from "@modeldoctor/tool-adapters";
 import { Injectable, Logger } from "@nestjs/common";
+import type {
+  BenchmarkRunHandle,
+  BenchmarkRunInput,
+  BenchmarkRunner,
+} from "../benchmark-runner.js";
 import { buildJobManifest, buildSecretManifest, jobName, secretName } from "./k8s-job-manifest.js";
 
-/**
- * Per-run input the runner expects. Sensitive values flow via
- * `buildResult.secretEnv` and `buildResult.inputFiles` and MUST NOT
- * appear in argv. The runner materializes them as a per-run K8s Secret
- * and mounts them into the Job pod.
- *
- * `image` is resolved per-tool via `imageForTool()` (see
- * `runner-images.ts`) and is NOT part of the adapter's responsibility —
- * adapters are deployment-mode-agnostic.
- */
-export interface BenchmarkRunInput {
-  runId: string;
-  tool: ToolName;
-  buildResult: BuildCommandResult;
-  image: string;
-  /** Resume a previously-checkpointed run (tau3). Forwarded to the Job as
-   *  MD_RESUME=1 alongside MD_CHECKPOINT_DIR so the runner loads existing
-   *  progress instead of starting fresh. */
-  resume?: boolean;
-}
-
-/** Opaque handle to an in-flight Job. Format: `<namespace>/<jobName>`. */
-export type BenchmarkRunHandle = string;
+export type { BenchmarkRunHandle, BenchmarkRunInput } from "../benchmark-runner.js";
 
 /**
- * Launches benchmark Jobs in K8s. The single execution backend for
+ * Launches benchmark Jobs in K8s. The Kubernetes execution backend for
  * ModelDoctor (subprocess + driver-factory abstraction were removed in
  * #101). Lifecycle progression after `start()` flows through the K8s
  * watcher + pod log stream (Phase 1–3); this class only handles
@@ -40,7 +23,7 @@ export type BenchmarkRunHandle = string;
  * `BatchV1Api` / `CoreV1Api`.
  */
 @Injectable()
-export class K8sBenchmarkRunner {
+export class K8sBenchmarkRunner implements BenchmarkRunner {
   private readonly log = new Logger(K8sBenchmarkRunner.name);
 
   constructor(

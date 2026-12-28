@@ -2,7 +2,17 @@
 
 Troubleshooting toolkit for model-serving APIs.
 
-**Current state:** The NestJS refactor is complete (Phases 0-6). The API is a NestJS 10 app with Prisma-backed Postgres, JWT + refresh-cookie auth, RBAC scaffolding, rate limiting, Terminus health probes, and a Vite-built React SPA served from the same container in production. Frontend tabs: Load Test, E2E Smoke, Request Debug, Connections, Settings; the sidebar's remaining tabs (Soak, Streaming TTFT, Regression, Health Monitor, History) are placeholders for later specs. Connection credentials (API keys the user tests against their own upstreams) are still browser-local `localStorage`; moving them to an encrypted backend store is tracked as a separate spec.
+## Private deployment
+
+From the extracted release installer, run `./install.sh --mode docker` and open
+[http://localhost:3001](http://localhost:3001). Register the first administrator
+before exposing the service. The default Compose deployment uses PostgreSQL,
+local report volumes and independent Runner workers. No Kubernetes cluster or
+Docker socket mount is needed. A source checkout builds the images locally.
+
+For Kubernetes, run `./install.sh --mode k8s --context <context>` from the release
+installer. See the [installation and recovery guide](deploy/compose/README.md)
+for offline packaging, storage options, upgrades and limitations.
 
 ## Prerequisites
 
@@ -72,91 +82,16 @@ pnpm start
 
 `pnpm build` compiles `@modeldoctor/contracts` (`tsc`), then `apps/web` (Vite → `apps/web/dist/`), then `apps/api` (Nest → `apps/api/dist/`). `pnpm start` runs the compiled API (`node apps/api/dist/main.js`); in production (`NODE_ENV=production`) it also serves `apps/web/dist` as an SPA fallback via `ServeStaticModule`, so the single process covers both `/api/*` and the web UI.
 
-## Deploy
+## Deployment configuration
 
-Single-container deploy:
+The [API environment schema](apps/api/src/config/env.schema.ts) validates the
+selected driver. Compose generates persistent secrets and runs migrations and
+seed before the API starts. The [Helm chart](deploy/charts/modeldoctor/README.md)
+uses init containers for those steps. Starting the application image directly
+requires provisioning these dependencies separately.
 
-```bash
-docker build -t modeldoctor .
-docker run -d \
-  -e DATABASE_URL=postgresql://user:pass@host:5432/modeldoctor \
-  -e JWT_ACCESS_SECRET=$(openssl rand -base64 48) \
-  -e CORS_ORIGINS=https://your.domain \
-  -e NODE_ENV=production \
-  -p 3001:3001 \
-  --name modeldoctor modeldoctor
-```
-
-The container runs `prisma migrate deploy` on boot, then serves:
-
-- `/api/*` from NestJS
-- everything else from the Vite-built `apps/web/dist` (SPA fallback)
-
-Health check: `GET /api/health` returns 200 with `{"status":"ok","info":{"database":{"status":"up"}},...}` if Postgres is reachable, 503 otherwise (Terminus + Prisma liveness probe).
-
-## Environment variables
-
-| Variable | Required | Default | Purpose |
-|---|---|---|---|
-| `NODE_ENV` | No | `development` | Logging format, CORS strictness, cookie `secure`/`sameSite` flags |
-| `PORT` | No | `3001` | API listener |
-| `LOG_LEVEL` | No | `info` | pino log level |
-| `CORS_ORIGINS` | No | `http://localhost:5173` | Comma-separated allowlist |
-| `DATABASE_URL` | **Yes** (non-test) | — | Postgres connection string |
-| `JWT_ACCESS_SECRET` | **Yes** (non-test) | — | Min 32 chars; rotate by restart (invalidates all active access tokens) |
-| `JWT_ACCESS_EXPIRES_IN` | No | `15m` | jsonwebtoken-style duration for access tokens |
-| `JWT_REFRESH_EXPIRES_DAYS` | No | `7` | Refresh-token TTL (also the `md_refresh` cookie's Max-Age) |
-| `DISABLE_FIRST_USER_ADMIN` | No | `false` | When `true`, the first user registered is NOT auto-promoted to the `admin` role |
-| `BENCHMARK_DRIVER` | No | `subprocess` | `subprocess` (local guidellm) or `k8s` (creates a `batch/v1/Job`) |
-| `CONNECTION_API_KEY_ENCRYPTION_KEY` | **Yes** (non-test) | — | 32-byte AES-256 key, base64-encoded — encrypts user-supplied benchmark API keys at rest. Also used by the LLM judge provider (`llm_judge_providers.api_key_cipher`). |
-| `BENCHMARK_K8S_NAMESPACE` | No | `modeldoctor-benchmarks` | Namespace where benchmark Jobs and Secrets land (only used when driver is `k8s`) |
-| `BENCHMARK_RUNNER_IMAGE` | **Yes** (driver=`k8s`) | — | Container image for the runner (e.g. `gpustack/benchmark-runner:v0.0.4`) |
-| `BENCHMARK_DEFAULT_MAX_DURATION_SECONDS` | No | `1800` | Default `--max-seconds` cap applied to runs |
-
-In `NODE_ENV=test`, both `DATABASE_URL` and `JWT_ACCESS_SECRET` become optional so unit tests can boot `AppModule` without a real database. The e2e suite sets both itself via `vitest.e2e.config.mts` + testcontainers. Other **Yes** (non-test) keys follow the same rule.
-
-### Benchmark feature local workflows
-
-The benchmark module launches `gpustack/benchmark-runner` (a guidellm wrapper) either as a Kubernetes Job (`BENCHMARK_DRIVER=k8s`) or as a local subprocess (`BENCHMARK_DRIVER=subprocess`, default).
-
-**Subprocess workflow** (~90% of dev — no K8s needed):
-
-```bash
-# One-time: install benchmark-runner into a conda env on PATH.
-conda create -n modeldoctor-benchmark-runner python=3.11 -y
-conda activate modeldoctor-benchmark-runner
-pip install -e apps/benchmark-runner
-
-# Confirm the CLI is reachable.
-which benchmark-runner
-
-# Generate secrets, then start the dev server.
-echo "CONNECTION_API_KEY_ENCRYPTION_KEY=$(openssl rand -base64 32)" >> apps/api/.env
-pnpm dev
-```
-
-POST a benchmark via curl (replace `$JWT` with a token from `/auth/login`):
-
-```bash
-curl -X POST http://localhost:3001/api/benchmarks \
-  -H "Authorization: Bearer $JWT" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name": "smoke 1",
-    "profile": "latency",
-    "apiType": "chat",
-    "apiUrl": "https://api.openai.com/v1",
-    "apiKey": "sk-...",
-    "model": "gpt-4o-mini",
-    "datasetName": "random",
-    "datasetInputTokens": 128,
-    "datasetOutputTokens": 64,
-    "requestRate": 1,
-    "totalRequests": 5
-  }'
-```
-
-**k3d workflow** (validates the K8s driver locally): see [`deploy/k8s/README.md`](deploy/k8s/README.md).
+For local development with Kubernetes, see [k3d setup](deploy/k8s/README.md).
+The API defaults to the Kubernetes driver.
 
 ## Repo layout
 

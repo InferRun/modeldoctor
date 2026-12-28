@@ -68,7 +68,9 @@ export class BenchmarkReconciler {
 
   async run(opts: ReconcileOptions = {}): Promise<void> {
     const orphanMinAgeMs = opts.orphanMinAgeMs ?? 0;
-    const inProgress = await this.deps.repo.listByStatus(IN_PROGRESS_STATES);
+    const inProgress = (await this.deps.repo.listByStatus(IN_PROGRESS_STATES)).filter(
+      (row) => !row.driverHandle?.startsWith("compose:"),
+    );
     if (inProgress.length === 0) {
       this.log.debug("reconcile: no IN_PROGRESS benchmarks");
       return;

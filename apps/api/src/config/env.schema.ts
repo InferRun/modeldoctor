@@ -49,6 +49,10 @@ export const EnvSchema = z.object({
     },
     { message: "must be a base64 string that decodes to exactly 32 bytes" },
   ),
+  BENCHMARK_DRIVER: z.enum(["k8s", "compose"]).default("k8s"),
+  COMPOSE_TOOLS: z.string().default("guidellm,vegeta"),
+  COMPOSE_WORKER_TOKEN: z.string().min(32).optional(),
+  MD_OUTPUT_DIR: z.string().startsWith("/").optional(),
   BENCHMARK_K8S_NAMESPACE: z.string().min(1).default("modeldoctor-benchmarks"),
   // K8s watcher mode.
   //   off:     informer 不启动（开发本机 / 单元测试）—— 没有 pod 状态机驱动
@@ -62,10 +66,10 @@ export const EnvSchema = z.object({
   // artifacts (stdout, files) so the watcher can read them after pod exit.
   // S3_REGION defaults to us-east-1: MinIO ignores it but AWS SDK requires a
   // non-empty region string.
-  S3_ENDPOINT: z.string().url(),
-  S3_ACCESS_KEY: z.string().min(1),
-  S3_SECRET_KEY: z.string().min(1),
-  S3_BUCKET: z.string().min(1),
+  S3_ENDPOINT: z.string().url().optional(),
+  S3_ACCESS_KEY: z.string().min(1).optional(),
+  S3_SECRET_KEY: z.string().min(1).optional(),
+  S3_BUCKET: z.string().min(1).optional(),
   S3_REGION: z.string().default("us-east-1"),
   // Path-style (endpoint/bucket/key) vs virtual-hosted (bucket.endpoint/key)
   // addressing. MinIO needs path-style (default true). Aliyun OSS (and AWS S3
@@ -83,13 +87,13 @@ export const EnvSchema = z.object({
   // 周期 reconcile 把「无 pod 且无 result.json」判为孤儿 failed 前，benchmark 至少要存活这么久。
   // 防止 submit→Job/pod 尚未创建的瞬时竞态把刚提交的 run 误杀。
   BENCHMARK_ORPHAN_MIN_AGE_SEC: z.coerce.number().int().positive().default(60),
-  // Per-tool runner images (#53 Phase 2 / #78). K8s is the only execution mode.
-  RUNNER_IMAGE_GUIDELLM: z.string().min(1),
-  RUNNER_IMAGE_VEGETA: z.string().min(1),
-  RUNNER_IMAGE_EVALSCOPE: z.string().min(1),
-  RUNNER_IMAGE_AIPERF: z.string().min(1),
-  RUNNER_IMAGE_TAU3: z.string().min(1),
-  RUNNER_IMAGE_VLLM_OMNI_BENCH: z.string().min(1),
+  // Per-tool runner images (#53 Phase 2 / #78). Required only in K8s mode.
+  RUNNER_IMAGE_GUIDELLM: z.string().min(1).optional(),
+  RUNNER_IMAGE_VEGETA: z.string().min(1).optional(),
+  RUNNER_IMAGE_EVALSCOPE: z.string().min(1).optional(),
+  RUNNER_IMAGE_AIPERF: z.string().min(1).optional(),
+  RUNNER_IMAGE_TAU3: z.string().min(1).optional(),
+  RUNNER_IMAGE_VLLM_OMNI_BENCH: z.string().min(1).optional(),
   // Optional HuggingFace endpoint injected as HF_ENDPOINT into every runner
   // Job. Point it at a reachable mirror / internal HF proxy (e.g.
   // https://hf-mirror.com) so aiperf/guidellm load tokenizers from there
@@ -174,12 +178,36 @@ export const EnvSchema = z.object({
 export type Env = z.infer<typeof EnvSchema>;
 
 export function validateEnv(raw: Record<string, unknown>): Env {
-  const result = EnvSchema.safeParse(raw);
+  // Compose passes empty strings for the inactive storage backend.
+  const config = { ...raw };
+  for (const key of [
+    "MD_OUTPUT_DIR",
+    "S3_ENDPOINT",
+    "S3_ACCESS_KEY",
+    "S3_SECRET_KEY",
+    "S3_BUCKET",
+  ]) {
+    if (config[key] === "") delete config[key];
+  }
+  const result = EnvSchema.safeParse(config);
   if (!result.success) {
     const issues = result.error.issues
       .map((i) => `  - ${i.path.join(".")}: ${i.message}`)
       .join("\n");
     throw new Error(`Invalid environment:\n${issues}`);
   }
-  return result.data;
+  const data = result.data;
+  const required: string[] = [];
+  if (data.BENCHMARK_DRIVER === "compose") {
+    required.push("COMPOSE_WORKER_TOKEN");
+    if (data.MD_OUTPUT_DIR && data.S3_ENDPOINT)
+      throw new Error("Choose MD_OUTPUT_DIR or S3_ENDPOINT");
+  } else {
+    required.push(...Object.keys(EnvSchema.shape).filter((k) => k.startsWith("RUNNER_IMAGE_")));
+  }
+  if (data.BENCHMARK_DRIVER === "k8s" || !data.MD_OUTPUT_DIR)
+    required.push("S3_ENDPOINT", "S3_ACCESS_KEY", "S3_SECRET_KEY", "S3_BUCKET");
+  const missing = required.filter((k) => !data[k as keyof Env]);
+  if (missing.length) throw new Error(`Missing environment: ${missing.join(", ")}`);
+  return data;
 }

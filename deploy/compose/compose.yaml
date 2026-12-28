@@ -1,0 +1,152 @@
+x-storage: &storage
+  MD_OUTPUT_DIR: ${MD_OUTPUT_DIR:-}
+  S3_ENDPOINT: ${S3_ENDPOINT:-}
+  S3_BUCKET: ${S3_BUCKET:-modeldoctor}
+  S3_REGION: ${S3_REGION:-us-east-1}
+  S3_FORCE_PATH_STYLE: "${S3_FORCE_PATH_STYLE:-true}"
+  S3_ACCESS_KEY: ${S3_ACCESS_KEY:-}
+  S3_SECRET_KEY: ${S3_SECRET_KEY:-}
+x-worker-env: &worker-env
+  <<: *storage
+  COMPOSE_WORKER_TOKEN: ${COMPOSE_WORKER_TOKEN:?}
+  HF_HUB_OFFLINE: "${HF_HUB_OFFLINE:-0}"
+  HF_ENDPOINT: ${HF_ENDPOINT:-https://huggingface.co}
+x-worker: &worker
+  init: true
+  restart: unless-stopped
+  entrypoint: ["python", "/worker.py"]
+  depends_on:
+    api:
+      condition: service_healthy
+  volumes:
+    - ./worker.py:/worker.py:ro
+    - reports:/reports
+    - ${TOKENIZERS_DIR:-./tokenizers}:/tokenizers:ro
+  healthcheck:
+    test: ["CMD", "python", "-c", "import os,time; assert time.time()-os.stat('/tmp/modeldoctor-worker-ready').st_mtime<90"]
+    interval: 5s
+    timeout: 5s
+    retries: 5
+services:
+  postgres:
+    profiles: [bundled-db]
+    image: ${POSTGRES_IMAGE:-postgres:16-alpine}
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: modeldoctor
+      POSTGRES_USER: modeldoctor
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+    volumes: ["database:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "modeldoctor"]
+      interval: 2s
+      retries: 60
+  minio:
+    profiles: [bundled-minio]
+    image: ${MINIO_IMAGE:-quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z}
+    command: ["server", "/data"]
+    restart: unless-stopped
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-}
+    volumes: ["objects:/data"]
+  bucket:
+    profiles: [bundled-minio]
+    image: ${MC_IMAGE:-quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z}
+    depends_on: [minio]
+    environment: *storage
+    entrypoint: ["/bin/sh","-ec"]
+    command:
+      - |
+        for i in $$(seq 1 60); do
+          if mc alias set local "$$S3_ENDPOINT" "$$S3_ACCESS_KEY" "$$S3_SECRET_KEY" && mc mb --ignore-existing "local/$$S3_BUCKET"; then exit 0; fi
+          sleep 2
+        done
+        exit 1
+  init:
+    image: ${APP_IMAGE:?}
+    user: "0:0"
+    volumes: ["reports:/reports"]
+    command: ["sh","-ec","chmod 1777 /reports"]
+  migrate:
+    image: ${APP_IMAGE:?}
+    environment:
+      DATABASE_URL: &dburl "${DATABASE_URL:-postgresql://modeldoctor:${DB_PASSWORD}@postgres:5432/modeldoctor}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: false
+    working_dir: /app/apps/api
+    command: ["sh","-ec","node_modules/.bin/prisma migrate deploy && node_modules/.bin/tsx prisma/seed.ts"]
+  api:
+    image: ${APP_IMAGE:?}
+    restart: unless-stopped
+    depends_on:
+      init: {condition: service_completed_successfully}
+      migrate: {condition: service_completed_successfully}
+      bucket: {condition: service_completed_successfully, required: false}
+    ports: ["${BIND_ADDRESS:-127.0.0.1}:${MD_PORT:-3001}:3001"]
+    volumes: ["reports:/reports:ro"]
+    environment:
+      <<: *storage
+      NODE_ENV: production
+      BENCHMARK_DRIVER: compose
+      COMPOSE_TOOLS: ${MD_TOOLS:?}
+      COMPOSE_WORKER_TOKEN: ${COMPOSE_WORKER_TOKEN:?}
+      DATABASE_URL: *dburl
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?}
+      CONNECTION_API_KEY_ENCRYPTION_KEY: ${CONNECTION_API_KEY_ENCRYPTION_KEY:?}
+      ALERTMANAGER_WEBHOOK_SECRET: ${ALERTMANAGER_WEBHOOK_SECRET:?}
+      APP_BASE_URL: &origin "${APP_BASE_URL:-http://localhost:${MD_PORT:-3001}}"
+      CORS_ORIGINS: *origin
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3001/api/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 5s
+      retries: 24
+      timeout: 5s
+  guidellm:
+    <<: *worker
+    profiles: [guidellm]
+    image: ${RUNNER_REPO:-swr.cn-north-4.myhuaweicloud.com/modeldoctor}/md-runner-guidellm:${RUNNER_TAG:?}
+    environment:
+      <<: *worker-env
+      WORKER_TOOL: guidellm
+  vegeta:
+    <<: *worker
+    profiles: [vegeta]
+    image: ${RUNNER_REPO:-swr.cn-north-4.myhuaweicloud.com/modeldoctor}/md-runner-vegeta:${RUNNER_TAG:?}
+    environment:
+      <<: *worker-env
+      WORKER_TOOL: vegeta
+  aiperf:
+    <<: *worker
+    profiles: [aiperf]
+    image: ${RUNNER_REPO:-swr.cn-north-4.myhuaweicloud.com/modeldoctor}/md-runner-aiperf:${RUNNER_TAG:?}
+    environment:
+      <<: *worker-env
+      WORKER_TOOL: aiperf
+  evalscope:
+    <<: *worker
+    profiles: [evalscope]
+    image: ${RUNNER_REPO:-swr.cn-north-4.myhuaweicloud.com/modeldoctor}/md-runner-evalscope:${RUNNER_TAG:?}
+    environment:
+      <<: *worker-env
+      WORKER_TOOL: evalscope
+  tau3:
+    <<: *worker
+    profiles: [tau3]
+    image: ${RUNNER_REPO:-swr.cn-north-4.myhuaweicloud.com/modeldoctor}/md-runner-tau3:${RUNNER_TAG:?}
+    environment:
+      <<: *worker-env
+      WORKER_TOOL: tau3
+  vllm-omni-bench:
+    <<: *worker
+    profiles: [vllm-omni-bench]
+    image: ${RUNNER_REPO:-swr.cn-north-4.myhuaweicloud.com/modeldoctor}/md-runner-vllm-omni-bench:${RUNNER_TAG:?}
+    environment:
+      <<: *worker-env
+      WORKER_TOOL: vllm-omni-bench
+volumes:
+  database:
+  reports:
+  objects:

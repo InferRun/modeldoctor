@@ -80,3 +80,7 @@ apps/benchmark-runner/images/.tokenizers/
 # local benchmark/experiment scratch scripts — not part of the repo (hardcoded
 # cluster/host paths, one-off runs). Kept locally under each worktree.
 .experiments/
+/.modeldoctor/
+
+# Local tokenizer files mounted into Compose workers
+/deploy/compose/tokenizers/

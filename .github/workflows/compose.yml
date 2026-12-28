@@ -1,0 +1,40 @@
+name: Compose delivery
+on:
+  pull_request:
+    paths:
+      - 'install.sh'
+      - 'deploy/compose/**'
+      - 'Dockerfile'
+      - 'apps/api/src/modules/benchmark/**'
+      - '.github/workflows/compose.yml'
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      MD_PROJECT: mdci
+      MD_TOOLS: vegeta
+      MD_PORT: '13001'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and install
+        run: |
+          ./install.sh --build
+          ./install.sh check
+          curl -fsS http://localhost:13001/api/health
+      - name: Preserve keys on reinstall
+        run: |
+          before=$(sha256sum "$HOME/.modeldoctor/mdci/keys.env")
+          ./install.sh
+          test "$before" = "$(sha256sum "$HOME/.modeldoctor/mdci/keys.env")"
+      - name: Round-trip backup and offline images
+        run: |
+          ./install.sh backup --output "$RUNNER_TEMP/backup.tar"
+          ./install.sh package --output "$RUNNER_TEMP/offline"
+          ./install.sh uninstall
+          export MD_PROJECT=mdrestore
+          "$RUNNER_TEMP/offline/install.sh" restore --offline --archive "$RUNNER_TEMP/backup.tar"
+          "$RUNNER_TEMP/offline/install.sh" check
+          cmp "$HOME/.modeldoctor/mdci/keys.env" "$HOME/.modeldoctor/mdrestore/keys.env"

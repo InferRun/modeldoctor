@@ -160,6 +160,16 @@ jobs:
             sed -e "s/__APP_TAG__/${GITHUB_REF_NAME}/g" -e "s/__RUNNER_TAG__/${RUNNER_TAG}/g" deploy/offline/images.txt
           } > "$MANIFEST_OUT"
 
+      - name: Bundle one-click installer and matching app/runner tags
+        run: |
+          set -euo pipefail
+          staging=$(mktemp -d)
+          mkdir -p "$staging/deploy"
+          cp install.sh "$staging/"
+          cp -R deploy/compose deploy/charts deploy/offline "$staging/deploy/"
+          printf 'MD_VERSION=%s\nRUNNER_TAG=%s\n' "$GITHUB_REF_NAME" "$RUNNER_TAG" > "$staging/release.env"
+          tar -czf "dist/release/modeldoctor-installer-${GITHUB_REF_NAME}.tar.gz" -C "$staging" .
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -167,3 +177,4 @@ jobs:
           files: |
             dist/release/modeldoctor-${{ env.TAG_VERSION }}.tgz
             dist/release/modeldoctor-offline-images-${{ github.ref_name }}.txt
+            dist/release/modeldoctor-installer-${{ github.ref_name }}.tar.gz

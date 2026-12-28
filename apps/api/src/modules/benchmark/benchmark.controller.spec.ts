@@ -14,7 +14,7 @@ import { BenchmarkController } from "./benchmark.controller.js";
 import { BenchmarkRepository } from "./benchmark.repository.js";
 import { BenchmarkService } from "./benchmark.service.js";
 import { BenchmarkChartsService } from "./benchmark-charts.service.js";
-import { K8sBenchmarkRunner } from "./k8s/k8s-benchmark-runner.js";
+import { BenchmarkRunner } from "./benchmark-runner.js";
 import { SseHub } from "./sse/sse-hub.service.js";
 
 // Stub adapter registry to avoid pulling in the real (Phase 1 stubbed) adapters'
@@ -97,7 +97,7 @@ describe("BenchmarkController", () => {
             },
           },
         },
-        { provide: K8sBenchmarkRunner, useValue: mockRunner },
+        { provide: BenchmarkRunner, useValue: mockRunner },
         { provide: ConnectionService, useValue: mockConnections },
         {
           provide: BenchmarkTemplateRepository,
@@ -537,7 +537,7 @@ describe("BenchmarkController.getCharts (F3 #88)", () => {
             },
           },
         },
-        { provide: K8sBenchmarkRunner, useValue: mockRunner },
+        { provide: BenchmarkRunner, useValue: mockRunner },
         { provide: ConnectionService, useValue: mockConnections },
         {
           provide: BenchmarkTemplateRepository,

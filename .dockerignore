@@ -14,3 +14,9 @@ tmp
 .DS_Store
 docs
 ai-docs
+
+apps/benchmark-runner
+.experiments
+.modeldoctor
+**/.env*
+**/.venv
