@@ -8,7 +8,7 @@
 # images are not yet in the registry or need a version bump.
 #
 # Usage:
-#   ./tools/build-runner-images.sh                      # build + import the five delivery tools
+#   ./tools/build-runner-images.sh                      # build + import the four delivery tools
 #   ./tools/build-runner-images.sh vegeta evalscope     # specific tools only
 #   ./tools/build-runner-images.sh --no-import          # build only, skip k3d import
 #   ./tools/build-runner-images.sh --push               # multi-arch build + push to the registry
@@ -60,7 +60,7 @@ for arg in "$@"; do
   esac
 done
 if [[ ${#TOOLS[@]} -eq 0 ]]; then
-  TOOLS=(guidellm vegeta evalscope aiperf tau3)
+  TOOLS=(guidellm vegeta evalscope aiperf)
 fi
 
 echo "==> Runner images at tag :$TAG (tools: ${TOOLS[*]})"

@@ -12,7 +12,7 @@ export MD_VERSION=375-eed62231
 export RUNNER_TAG=375-eed62231
 ```
 
-首次安装默认启用 GuideLLM 和 Vegeta。该版本另提供 AIPerf、EvalScope 和 Tau3。Docker 可设置 `MD_TOOLS=guidellm,vegeta,aiperf,evalscope,tau3`，Helm 可在 values 文件设置 `benchmarks.enabledTools`。Omni 需要另行提供镜像。
+首次安装默认启用 GuideLLM 和 Vegeta。该版本另提供 AIPerf 和 EvalScope。Docker 可设置 `MD_TOOLS=guidellm,vegeta,aiperf,evalscope`，Helm 可在 values 文件设置 `benchmarks.enabledTools`。本次交付不含 Tau3 和 Omni。
 
 ### 从源码发布
 
@@ -35,7 +35,7 @@ export RUNNER_TAG=375-eed62231
 
 打开 <http://localhost:3001>，立即注册第一个用户作为管理员。默认仅监听回环地址。远程服务器可先用 SSH 转发 3001 端口完成初始化。对外开放前设置 HTTPS 反向代理和 APP_BASE_URL，生产环境刷新令牌使用 Secure Cookie。不要向宿主开放 Worker 内部端口 3002。
 
-- 默认工具为 guidellm、vegeta。首次安装可用 `MD_TOOLS=vegeta MD_PORT=13001 ./install.sh` 只启用网关工具。可选工具还有 evalscope、aiperf、tau3、vllm-omni-bench，依赖各自的镜像、数据集及运行环境。未安装工具提交时会被拒绝。
+- 默认工具为 guidellm、vegeta。首次安装可用 `MD_TOOLS=vegeta MD_PORT=13001 ./install.sh` 只启用网关工具。可选工具还有 evalscope、aiperf，依赖各自的镜像、数据集及运行环境。未安装工具提交时会被拒绝。
 - 发行包从 release.env 读取应用版本和 Runner 标签。镜像仓库需要鉴权时先执行 docker login。源码目录无版本文件时首次安装会从源码构建，重建使用 `./install.sh --build`。镜像拉取需要访问对应的基础镜像仓库和依赖源。
 - 默认项目名为 modeldoctor。用 MD_PROJECT 指定独立实例，后续命令保持同名。默认配置目录为 `~/.modeldoctor/<项目名>`，可通过 MD_STATE 调整。settings.env 记录选用的镜像、工具、端口和存储，keys.env 保存随机生成的持久密钥。不要提交、分享或丢弃该目录。重装复用配置和数据卷。
 - 默认使用 PostgreSQL 16 和报告卷。Worker 通过私有网络领取任务，在临时目录执行，API 只读挂载报告卷。任务运行中断后，API 等待一分钟心跳恢复，有完整结果则回读，缺结果则标为失败，避免重复施压。取消在下一次心跳生效。Worker 长期离线时排队中的任务需人工取消或修复 Worker。

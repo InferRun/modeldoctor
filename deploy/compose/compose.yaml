@@ -132,20 +132,6 @@ services:
     environment:
       <<: *worker-env
       WORKER_TOOL: evalscope
-  tau3:
-    <<: *worker
-    profiles: [tau3]
-    image: ${RUNNER_REPO:-swr.cn-north-4.myhuaweicloud.com/modeldoctor}/md-runner-tau3:${RUNNER_TAG:?}
-    environment:
-      <<: *worker-env
-      WORKER_TOOL: tau3
-  vllm-omni-bench:
-    <<: *worker
-    profiles: [vllm-omni-bench]
-    image: ${RUNNER_REPO:-swr.cn-north-4.myhuaweicloud.com/modeldoctor}/md-runner-vllm-omni-bench:${RUNNER_TAG:?}
-    environment:
-      <<: *worker-env
-      WORKER_TOOL: vllm-omni-bench
 volumes:
   database:
   reports:

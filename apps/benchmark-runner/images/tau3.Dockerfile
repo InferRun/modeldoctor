@@ -37,8 +37,6 @@ COPY tau3_summarize /app/tau3_summarize
 ENV PYTHONPATH=/app
 WORKDIR /opt/tau2
 
-# Compose reuses this container. Each job starts from the pristine evaluator settings.
-RUN cp /opt/tau2/src/tau2/config.py /usr/local/share/tau2-config.py
 RUN useradd --create-home --shell /sbin/nologin runner \
     && chown -R runner:runner /app /opt/tau2
 USER runner

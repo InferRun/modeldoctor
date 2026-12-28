@@ -62,7 +62,7 @@ for arg in "$@"; do
   esac
 done
 if [[ ${#TOOLS[@]} -eq 0 ]]; then
-  TOOLS=(vegeta evalscope aiperf tau3 vllm-omni-bench)
+  TOOLS=(vegeta evalscope aiperf)
 fi
 
 # ---------------------------------------------------------------------------

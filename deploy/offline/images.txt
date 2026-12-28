@@ -25,4 +25,3 @@ core swr.cn-north-4.myhuaweicloud.com/modeldoctor/md-runner-vegeta:__RUNNER_TAG_
 # aiperf 约 672MB),现场带宽/介质容量不足时可以只要 core
 full swr.cn-north-4.myhuaweicloud.com/modeldoctor/md-runner-evalscope:__RUNNER_TAG__
 full swr.cn-north-4.myhuaweicloud.com/modeldoctor/md-runner-aiperf:__RUNNER_TAG__
-full swr.cn-north-4.myhuaweicloud.com/modeldoctor/md-runner-tau3:__RUNNER_TAG__

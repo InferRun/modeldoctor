@@ -73,7 +73,7 @@ if [[ $mode = k8s ]]; then
   elif [[ -n ${MD_VERSION:-} && -n ${RUNNER_TAG:-} ]]; then
     repo=${RUNNER_REPO:-$registry_path}
     overrides+=(--set-string "image.registry=${registry_path%%/*}" --set-string "image.repository=${registry_path#*/}/modeldoctor" --set-string "image.tag=$MD_VERSION")
-    for tool in guidellm vegeta aiperf evalscope tau3; do
+    for tool in guidellm vegeta aiperf evalscope; do
       overrides+=(--set-string "benchmarks.runnerImages.$tool=$repo/md-runner-$tool:$RUNNER_TAG")
     done
   elif [[ -z $values ]]; then
@@ -180,7 +180,7 @@ export MD_PORT=${port:-3001}
 [[ $MD_PORT =~ ^[1-9][0-9]{0,4}$ ]] && (( MD_PORT <= 65535 )) || die "Invalid MD_PORT"
 if [[ $action = install && $app = modeldoctor-local/* && $offline = 0 ]] && ! docker image inspect "$app" >/dev/null 2>&1; then build=1; fi
 export APP_IMAGE="$app" RUNNER_REPO="$repo" RUNNER_TAG="$tag" MD_TOOLS="$tools"
-[[ $tools =~ ^(guidellm|vegeta|aiperf|evalscope|tau3|vllm-omni-bench)(,(guidellm|vegeta|aiperf|evalscope|tau3|vllm-omni-bench))*$ ]] || die "Invalid tool list"
+[[ $tools =~ ^(guidellm|vegeta|aiperf|evalscope)(,(guidellm|vegeta|aiperf|evalscope))*$ ]] || die "Invalid tool list"
 profiles=$tools
 external="$state/external.env"
 touch "$external"
