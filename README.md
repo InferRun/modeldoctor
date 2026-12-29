@@ -4,7 +4,7 @@ Troubleshooting toolkit for model-serving APIs.
 
 ## Product website
 
-The [public website](https://modeldoctor-site.vercel.app/) deploys from
+The [public website](https://modeldoctor.mcpinfra.net/) deploys from
 `site/production` in this repository. Vercel project `modeldoctor-site` uses
 `website/` as its root. Push changes to that branch to publish updates.
 
