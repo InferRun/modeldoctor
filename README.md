@@ -2,6 +2,18 @@
 
 Troubleshooting toolkit for model-serving APIs.
 
+## Product website
+
+The [public website](https://modeldoctor-site.vercel.app/) deploys from
+`site/production` in this repository. Vercel project `modeldoctor-site` uses
+`website/` as its root. Push changes to that branch to publish updates.
+
+Serve the standalone English [product website](website/index.html) with
+`python3 -m http.server 4173 --bind 127.0.0.1 --directory website` or publish
+the contents of `website/` to a static host. Run `node tools/bundle-website.mjs`
+to generate a self-contained `dist/ModelDoctor.html` for offline viewing.
+The report uses sample data and makes no API requests.
+
 **Current state:** The NestJS refactor is complete (Phases 0-6). The API is a NestJS 10 app with Prisma-backed Postgres, JWT + refresh-cookie auth, RBAC scaffolding, rate limiting, Terminus health probes, and a Vite-built React SPA served from the same container in production. Frontend tabs: Load Test, E2E Smoke, Request Debug, Connections, Settings; the sidebar's remaining tabs (Soak, Streaming TTFT, Regression, Health Monitor, History) are placeholders for later specs. Connection credentials (API keys the user tests against their own upstreams) are still browser-local `localStorage`; moving them to an encrypted backend store is tracked as a separate spec.
 
 ## Prerequisites
