@@ -9,6 +9,7 @@ datasource db {
 }
 
 model User {
+  inferRunArchives InferRunArchive[]
   id           String   @id @default(cuid())
   email        String   @unique
   passwordHash String   @map("password_hash")
@@ -775,4 +776,19 @@ model AutomationRun {
   // DISTINCT ON (source_id).
   @@index([status, sourceId])
   @@map("automation_runs")
+}
+
+model InferRunArchive {
+  ownerId   String   @map("owner_id")
+  owner     User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  sha256    String
+  model     String
+  code      Int
+  points    Int
+  content   Bytes
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@id([ownerId, sha256])
+  @@index([ownerId, createdAt])
+  @@map("inferrun_archives")
 }
