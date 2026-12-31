@@ -220,8 +220,15 @@ helm test md --namespace modeldoctor
 | `storage.minio.persistence.storageClass` | 存储类;留空用集群默认 | `""` |
 | `storage.minio.resources` | 内置 MinIO 容器资源请求/限制 | `requests: 250m/512Mi, limits: 2/4Gi` |
 
-> MinIO 镜像固定用 `quay.io`,不是 Docker Hub:Docker Hub 对这两个 tag 已经拒绝匿名拉取
-> (`pull access denied`),`quay.io` 上同样的 tag 正常。
+默认引用保留给已缓存镜像的环境。上游两个引用均出现匿名拉取 401。新环境建议配置已有 S3 服务，或在有网络的构建机从仓库根目录运行
+`MINIO_PREFIX=registry.example.com/lab sh deploy/minio/build.sh`。该脚本只在本机构建当前架构的镜像，使用上述版本对应的上游提交。将两份镜像推到自己的仓库后，用下面的 values 覆盖引用。自建镜像由 Chart 指定启动命令。源码及授权文件见 [MinIO](https://github.com/minio/minio/tree/0d7408fc9969caf07de6a8c3a84f9fbb10a6739e) 和 [mc](https://github.com/minio/mc/tree/b00526b153a31b36767991a4f5ce2cced435ee8e)。
+
+```yaml
+storage:
+  minio:
+    image: registry.example.com/lab/minio:RELEASE.2025-04-22T22-12-26Z
+    mcImage: registry.example.com/lab/mc:RELEASE.2025-04-16T18-13-26Z
+```
 
 ### 压测(`benchmarks`)
 

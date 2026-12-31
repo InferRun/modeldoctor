@@ -22,6 +22,7 @@ import { DebugProxyModule } from "./modules/debug-proxy/debug-proxy.module.js";
 import { DiagnosticsModule } from "./modules/diagnostics/diagnostics.module.js";
 import { EngineMetricsModule } from "./modules/engine-metrics/engine-metrics.module.js";
 import { HealthModule } from "./modules/health/health.module.js";
+import { InferRunModule } from "./modules/inferrun/inferrun.module.js";
 import { InsightsModule } from "./modules/insights/insights.module.js";
 import { LlmJudgeModule } from "./modules/llm-judge/llm-judge.module.js";
 import { McpModule } from "./modules/mcp/mcp.module.js";
@@ -94,6 +95,7 @@ import { UsersModule } from "./modules/users/users.module.js";
     UsersModule,
     AuthModule,
     BaselineModule,
+    InferRunModule,
     PlatformSourceModule,
     NotificationsModule,
     AlertsModule,

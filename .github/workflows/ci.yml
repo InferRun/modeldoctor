@@ -173,6 +173,9 @@ jobs:
           docker buildx build --tag ci.local/modeldoctor:ci --load \
             --cache-from type=gha --cache-to type=gha,mode=max .
 
+      - name: Build pinned MinIO and mc from source
+        run: sh deploy/minio/build.sh
+
       - uses: helm/kind-action@v1
         with:
           version: v0.33.0
@@ -183,7 +186,7 @@ jobs:
           # helm/kind-action 默认集群名是 chart-testing(未显式传 cluster_name 时的默认值,
           # 见该 action 的 action.yaml);这里不写死,直接用同一个默认值,避免和 action
           # 实际创建的集群名不一致。
-          kind load docker-image ci.local/modeldoctor:ci --name chart-testing
+          kind load docker-image ci.local/modeldoctor:ci ci.local/minio:RELEASE.2025-04-22T22-12-26Z ci.local/mc:RELEASE.2025-04-16T18-13-26Z --name chart-testing
 
       - name: helm install(内置依赖 + 载入的本地镜像)+ helm test
         run: |
@@ -194,6 +197,8 @@ jobs:
             --set image.pullPolicy=Never \
             --set ingress.enabled=false \
             --set database.postgres.persistence.size=1Gi \
+            --set storage.minio.image=ci.local/minio:RELEASE.2025-04-22T22-12-26Z \
+            --set storage.minio.mcImage=ci.local/mc:RELEASE.2025-04-16T18-13-26Z \
             --set storage.minio.persistence.size=1Gi \
             --wait --timeout 15m
           helm test md --namespace modeldoctor --logs
