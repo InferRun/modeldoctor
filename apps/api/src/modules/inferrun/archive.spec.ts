@@ -79,3 +79,66 @@ it("stores one copy per owner and preserves the original ZIP across connections"
     await Promise.all([first.$disconnect(), second.$disconnect()]);
   }
 });
+
+import { ConfigModule } from "@nestjs/config";
+import { JwtService } from "@nestjs/jwt";
+import { PassportModule } from "@nestjs/passport";
+import { Test } from "@nestjs/testing";
+import request from "supertest";
+import { DatabaseModule } from "../../database/database.module.js";
+import { JwtStrategy } from "../auth/jwt.strategy.js";
+import { InferRunModule } from "./inferrun.module.js";
+
+it("imports via multipart, enforces JWT ownership and returns a ZIP attachment", async () => {
+  const secret = randomUUID();
+  const module = await Test.createTestingModule({
+    imports: [
+      ConfigModule.forRoot({
+        isGlobal: true,
+        ignoreEnvFile: true,
+        load: [() => ({ JWT_ACCESS_SECRET: secret })],
+      }),
+      PassportModule,
+      DatabaseModule,
+      InferRunModule,
+    ],
+    providers: [JwtStrategy],
+  }).compile();
+  const app = module.createNestApplication();
+  app.setGlobalPrefix("api");
+  await app.init();
+  const db = app.get(PrismaService);
+  const id = randomUUID();
+  const bearer = (sub: string) => `Bearer ${new JwtService({ secret }).sign({ sub })}`;
+  const api = request(app.getHttpServer());
+  const path = "/api/inferrun/archives";
+  try {
+    await db.user.create({
+      data: { id, email: `${id}@example.invalid`, passwordHash: "disabled" },
+    });
+    await api.get(path).expect(401);
+    const bytes = Buffer.from(zipSync(fixture()));
+    const res = await api
+      .post(path)
+      .set("Authorization", bearer(id))
+      .attach("file", bytes, "result.zip")
+      .expect(201);
+    expect(res.body.sha256).toBe(inspectArchive(bytes).sha256);
+    const item = `${path}/${res.body.sha256}`;
+    await api.get(item).set("Authorization", bearer(randomUUID())).expect(404);
+    await api
+      .get(item)
+      .set("Authorization", bearer(id))
+      .expect("Content-Type", /application\/zip/)
+      .expect("Content-Disposition", /attachment/)
+      .expect(200);
+    await api
+      .post(path)
+      .set("Authorization", bearer(id))
+      .attach("file", Buffer.from("invalid"), "bad.zip")
+      .expect(400);
+  } finally {
+    await db.user.deleteMany({ where: { id } });
+    await app.close();
+  }
+});
