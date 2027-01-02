@@ -74,7 +74,6 @@ const empty: Partial<ConnectionInput> = {
   model: "",
   customHeaders: "",
   queryParams: "",
-  tokenizerHfId: "",
   // Leave undefined on create so the API auto-fills the org-default datasource.
   prometheusDatasourceId: undefined,
   serverKind: null,
@@ -121,7 +120,6 @@ function existingToFormValues(c: ConnectionPublic): Partial<ConnectionInput> {
     model: c.model,
     customHeaders: c.customHeaders,
     queryParams: c.queryParams,
-    tokenizerHfId: c.tokenizerHfId ?? "",
     // Edit: pre-fill the actual binding (string id or null for explicit unbind).
     prometheusDatasourceId: c.prometheusDatasourceId ?? null,
     serverKind: c.serverKind ?? null,
@@ -326,7 +324,6 @@ export function ConnectionSheet({
           model: values.model,
           customHeaders: values.customHeaders,
           queryParams: values.queryParams,
-          tokenizerHfId: values.tokenizerHfId.trim() || null,
           prometheusDatasourceId: values.prometheusDatasourceId ?? null,
           serverKind: values.serverKind ?? null,
           category,
@@ -350,7 +347,6 @@ export function ConnectionSheet({
           model: values.model,
           customHeaders: values.customHeaders,
           queryParams: values.queryParams,
-          tokenizerHfId: values.tokenizerHfId.trim() || null,
           // undefined → server auto-fills org default; null → explicit unbind;
           // string → caller-specified id.
           prometheusDatasourceId: values.prometheusDatasourceId,
@@ -729,27 +725,6 @@ export function ConnectionSheet({
                 </div>
 
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                  <FormField
-                    control={form.control}
-                    name="tokenizerHfId"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>{t("dialog.fields.tokenizerHfId")}</FormLabel>
-                        <FormControl>
-                          <Input
-                            autoComplete="off"
-                            placeholder={t("dialog.fields.tokenizerHfIdPlaceholder")}
-                            {...field}
-                          />
-                        </FormControl>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {t("dialog.fields.tokenizerHfIdHelp")}
-                        </p>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
                   <FormField
                     control={form.control}
                     name="prometheusDatasourceId"

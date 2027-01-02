@@ -51,14 +51,14 @@ describe("Notifications e2e", () => {
     await request(ctx.app.getHttpServer())
       .post("/api/notifications/subscriptions")
       .set("Authorization", `Bearer ${token}`)
-      .send({ channelId, eventType: "benchmark.completed" })
+      .send({ channelId, eventType: "automation.passed" })
       .expect(201);
 
     // 3. Insert a delivery row directly (skip emitting from a benchmark to keep test deterministic).
     const delivery = await prisma.notificationDelivery.create({
       data: {
         channelId,
-        eventType: "benchmark.completed",
+        eventType: "automation.passed",
         payload: { benchmarkId: "b1", name: "test-run", status: "completed" },
       },
     });

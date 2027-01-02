@@ -20,15 +20,10 @@ model User {
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   refreshTokens         RefreshToken[]
-  benchmarks            Benchmark[]
   connections           Connection[]
-  baselines             Baseline[]
   diagnosticsRuns       DiagnosticsRun[]
-  createdTemplates      BenchmarkTemplate[]    @relation("UserCreatedTemplates")
-  createdProfiles       EvaluationProfile[]    @relation("UserCreatedProfiles")
   notificationChannels  NotificationChannel[]
   connectionSubscribers ConnectionSubscriber[]
-  savedCompares         SavedCompare[]
   evaluations           Evaluation[]
   evaluationRuns        EvaluationRun[]
   mcpServers            McpServer[]
@@ -94,12 +89,6 @@ model Connection {
 
   serverKind String? @map("server_kind") // see serverKindSchema in @modeldoctor/contracts
 
-  // HuggingFace tokenizer repo id used by benchmarks (guidellm/genai-perf)
-  // when the served `model` name isn't a real HF id. Nullable: existing
-  // connections + connections targeting backends with HF-resolvable model
-  // names need not set it.
-  tokenizerHfId String? @map("tokenizer_hf_id")
-
   // FK to system-level Prometheus instance scraping this connection's metrics.
   // Nullable: may be null (no source set) or fall back to PrometheusDatasource
   // WHERE is_default at write time.
@@ -110,11 +99,8 @@ model Connection {
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  benchmarks      Benchmark[]
   diagnosticsRuns DiagnosticsRun[]
 
-  evaluationProfileId String?            @map("evaluation_profile_id")
-  evaluationProfile   EvaluationProfile? @relation("ConnectionEvaluationProfile", fields: [evaluationProfileId], references: [id], onDelete: SetNull)
 
   evaluationRunsAsEndpointA EvaluationRun[]        @relation("EvalEndpointA")
   evaluationRunsAsEndpointB EvaluationRun[]        @relation("EvalEndpointB")
@@ -197,87 +183,7 @@ model Skill {
   @@map("skills")
 }
 
-model Benchmark {
-  id           String  @id @default(cuid())
-  userId       String? @map("user_id")
-  connectionId String? @map("connection_id")
 
-  scenario    String // 'inference' | 'capacity' | 'gateway'
-  tool        String // 'guidellm' | 'vegeta' | 'genai-perf'
-  toolVersion String? @map("tool_version")
-
-  name        String
-  label       String?
-  description String? @db.Text
-
-  status        String  @default("pending")
-  statusMessage String? @map("status_message") @db.Text
-  progress      Float?
-
-  driverHandle String? @map("driver_handle")
-
-  params         Json
-  rawOutput      Json? @map("raw_output")
-  summaryMetrics Json? @map("summary_metrics")
-  serverMetrics  Json? @map("server_metrics")
-
-  templateId        String? @map("template_id")
-  parentBenchmarkId String? @map("parent_benchmark_id")
-  baselineId        String? @map("baseline_id")
-
-  logs String? @db.Text
-
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  startedAt   DateTime? @map("started_at") @db.Timestamptz(3)
-  completedAt DateTime? @map("completed_at") @db.Timestamptz(3)
-
-  user        User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
-  connection  Connection?        @relation(fields: [connectionId], references: [id], onDelete: SetNull)
-  template    BenchmarkTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
-  parent      Benchmark?         @relation("BenchmarkParent", fields: [parentBenchmarkId], references: [id], onDelete: SetNull)
-  children    Benchmark[]        @relation("BenchmarkParent")
-  baseline    Baseline?          @relation("BenchmarkReferencingBaseline", fields: [baselineId], references: [id], onDelete: SetNull)
-  baselineFor Baseline?          @relation("BaselineCanonicalBenchmark")
-
-  @@index([userId, createdAt])
-  @@index([scenario, status])
-  @@index([tool, createdAt])
-  @@index([connectionId])
-  @@index([parentBenchmarkId])
-  @@index([baselineId])
-  @@index([templateId])
-  @@map("benchmarks")
-}
-
-model BenchmarkTemplate {
-  id          String   @id @default(cuid())
-  name        String
-  description String?  @db.Text
-  scenario    String
-  tool        String
-  config      Json
-  isOfficial  Boolean  @default(false) @map("is_official")
-  createdBy   String?  @map("created_by")
-  tags        String[] @default([])
-  // Modality categories this template targets (e.g. ["chat"], ["embeddings"]).
-  // Multi-value so a template can serve multiple categories (rare; most are
-  // single). Default is ["chat"] because every pre-existing template is a
-  // chat-completions workload — migration uses the same default for backfill.
-  categories  String[] @default(["chat"])
-
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
-
-  benchmarks Benchmark[]
-  baselines  Baseline[]
-  creator    User?       @relation("UserCreatedTemplates", fields: [createdBy], references: [id], onDelete: SetNull)
-
-  @@index([scenario])
-  @@index([tool])
-  @@index([isOfficial])
-  @@index([createdBy])
-  @@map("benchmark_templates")
-}
 
 model DiagnosticsRun {
   id           String  @id @default(cuid())
@@ -303,51 +209,9 @@ model DiagnosticsRun {
   @@map("diagnostics_runs")
 }
 
-model Baseline {
-  id          String   @id @default(cuid())
-  userId      String   @map("user_id")
-  benchmarkId String   @unique @map("benchmark_id")
-  name        String
-  description String?  @db.Text
-  tags        String[] @default([])
-  templateId  String?  @map("template_id")
-  active      Boolean  @default(true)
 
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  user        User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  benchmark   Benchmark          @relation("BaselineCanonicalBenchmark", fields: [benchmarkId], references: [id], onDelete: Restrict)
-  template    BenchmarkTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
-  referencers Benchmark[]        @relation("BenchmarkReferencingBaseline")
-
-  @@index([userId])
-  @@index([templateId])
-  @@map("baselines")
-}
-
-model EvaluationProfile {
-  id          String  @id @default(cuid())
-  slug        String  @unique
-  name        String
-  nameKey     String? @map("name_key")
-  description String? @db.Text
-  isBuiltin   Boolean @default(false) @map("is_builtin")
-  createdBy   String? @map("created_by")
-  rules       Json
-  source      String? @db.Text
-
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
-
-  creator     User?        @relation("UserCreatedProfiles", fields: [createdBy], references: [id], onDelete: SetNull)
-  connections Connection[] @relation("ConnectionEvaluationProfile")
-
-  @@index([isBuiltin])
-  @@map("evaluation_profiles")
-}
-
-// Workspace-wide LLM-judge provider used by AI-assisted insights, quality-gate
+// Workspace-wide LLM-judge provider used by quality-gate
 // judges and alert explanation. Multiple may be registered; at most one is the
 // default (consumed when no explicit provider is selected). Invariant enforced
 // by the service: isDefault=true implies enabled=true. Admin-managed via
@@ -430,41 +294,6 @@ model NotificationDelivery {
   @@map("notification_deliveries")
 }
 
-model SavedCompare {
-  id               String    @id @default(cuid())
-  userId           String    @map("user_id")
-  name             String
-  benchmarkIds     String[]  @map("benchmark_ids")
-  stageLabels      Json      @map("stage_labels")
-  baselineId       String?   @map("baseline_id")
-  context          String?   @db.Text
-  /// 'public' | 'partner' | 'internal'. Drives the Hero meta + future
-  /// distribution gates (e.g. partner-tier reports may auto-redact).
-  classification   String    @default("internal")
-  /// Free-text client / customer name surfaced in the report Hero meta.
-  clientName       String?   @map("client_name")
-  scenario         String?   // derived: shared scenario of all member benchmarks
-  tool             String?   // derived: shared tool of all member benchmarks
-  /// Report archetype. null = the default discrete side-by-side stage compare.
-  /// 'sweep' = parametric sweep: members are grouped into series (by connection)
-  /// across a swept axis (sweepAxis) and rendered as metric-vs-axis line charts.
-  reportKind       String?   @map("report_kind")
-  /// For reportKind='sweep': the per-run param forming the x-axis. Currently
-  /// 'parallel' (evalscope concurrency); reserved for other tools' axes later.
-  sweepAxis        String?   @map("sweep_axis")
-  /// Monotonically increasing version stamp, bumped by the UI when the
-  /// user regenerates or edits the report. Surfaced in Hero meta.
-  version          Int       @default(1)
-  narrative        Json?
-  narrativeAt      DateTime? @map("narrative_at") @db.Timestamptz(3)
-  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId, createdAt])
-  @@map("saved_compares")
-}
 
 model Evaluation {
   id            String   @id @default(cuid())
@@ -604,7 +433,7 @@ model AlertEvent {
 // alerts on a specific connection, with a minimum severity floor.
 //
 // This is independent of NotificationSubscription (which routes
-// benchmark.* and diagnostics.* events). Splitting keeps the alert
+// diagnostics.* events). Splitting keeps the alert
 // dispatch path simple and avoids retrofitting severity-routing into the
 // generic notifications path.
 model ConnectionSubscriber {
@@ -709,14 +538,11 @@ model DiscoveredModel {
   connectionId         String?   @unique @map("connection_id")
   currentRevisionId    String?   @map("current_revision_id")
   automationEnabled    Boolean   @default(false) @map("automation_enabled")
-  steps                String[]  @default(["diagnostics", "quality_gate", "benchmark"])
+  steps                String[]  @default(["diagnostics", "quality_gate"])
   evaluationId         String?   @map("evaluation_id")
   gateConfig           Json?     @map("gate_config")
-  benchmarkTemplateId  String?   @map("benchmark_template_id")
   schedule             String    @default("off")
   nextScheduledAt      DateTime? @map("next_scheduled_at") @db.Timestamptz(3)
-  baselineId           String?   @map("baseline_id")
-  regressionThresholds Json?     @map("regression_thresholds")
   createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -757,7 +583,6 @@ model AutomationRun {
   verdict           String?
   diagnosticsRunId  String?   @map("diagnostics_run_id")
   evaluationRunId   String?   @map("evaluation_run_id")
-  benchmarkId       String?   @map("benchmark_id")
   summary           Json?
   lockedUntil       DateTime? @map("locked_until") @db.Timestamptz(3)
   startedAt         DateTime? @map("started_at") @db.Timestamptz(3)

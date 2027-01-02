@@ -124,6 +124,32 @@ it("imports via multipart, enforces JWT ownership and returns a ZIP attachment",
       .attach("file", bytes, "result.zip")
       .expect(201);
     expect(res.body.sha256).toBe(inspectArchive(bytes).sha256);
+    const pair = Buffer.from(
+      zipSync({
+        "request.json": strToU8("{}"),
+        "summary.json": strToU8("{}"),
+        "baseline.zip": bytes,
+        "candidate.zip": bytes,
+      }),
+    );
+    const imported = await api
+      .post(path + "/import")
+      .set("Authorization", bearer(id))
+      .attach("file", pair, "pair.zip")
+      .expect(201);
+    expect(imported.body.map((r: { sha256: string }) => r.sha256)).toEqual([
+      res.body.sha256,
+      res.body.sha256,
+    ]);
+    await api
+      .get(path + "/" + res.body.sha256 + "/metrics")
+      .set("Authorization", bearer(randomUUID()))
+      .expect(404);
+    const detail = await api
+      .get(path + "/" + res.body.sha256 + "/metrics")
+      .set("Authorization", bearer(id))
+      .expect(200);
+    expect(detail.body.points[0]).toMatchObject({ id: "p01", completed: 1, code: 0 });
     const item = `${path}/${res.body.sha256}`;
     await api.get(item).set("Authorization", bearer(randomUUID())).expect(404);
     await api

@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  resolveDedicatedRoute,
-  tokenizerFromSource,
-  toModalityCategory,
-  toProbes,
-  toServerKind,
-} from "./mapping.js";
+import { resolveDedicatedRoute, toModalityCategory, toProbes, toServerKind } from "./mapping.js";
 
 describe("toModalityCategory", () => {
   it.each([
@@ -62,33 +56,5 @@ describe("resolveDedicatedRoute", () => {
   });
   it("returns null when no dedicated route", () => {
     expect(resolveDedicatedRoute(9, routes)).toBeNull();
-  });
-});
-
-describe("tokenizerFromSource", () => {
-  it("uses huggingface repo id", () => {
-    expect(
-      tokenizerFromSource({
-        id: 1,
-        name: "x",
-        source: "huggingface",
-        huggingface_repo_id: "Qwen/Qwen3-8B",
-      }),
-    ).toBe("Qwen/Qwen3-8B");
-  });
-  it("uses modelscope id", () => {
-    expect(
-      tokenizerFromSource({
-        id: 1,
-        name: "x",
-        source: "model_scope",
-        model_scope_model_id: "Qwen/Qwen3-8B",
-      }),
-    ).toBe("Qwen/Qwen3-8B");
-  });
-  it("null for local path", () => {
-    expect(
-      tokenizerFromSource({ id: 1, name: "x", source: "local_path", local_path: "/m" }),
-    ).toBeNull();
   });
 });

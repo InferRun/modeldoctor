@@ -22,10 +22,9 @@ const revisions: DeploymentRevisionPublic[] = [
         trigger: "revision",
         status: "completed",
         currentStep: null,
-        verdict: "regressed",
+        verdict: "passed",
         diagnosticsRunId: "d",
         evaluationRunId: "e",
-        benchmarkId: "b",
         startedAt: null,
         finishedAt: null,
         createdAt: "2026-09-21T00:02:00Z",
@@ -33,23 +32,7 @@ const revisions: DeploymentRevisionPublic[] = [
           steps: [
             { step: "diagnostics", outcome: "ok" },
             { step: "quality_gate", outcome: "ok" },
-            { step: "benchmark", outcome: "ok" },
-            { step: "compare", outcome: "ok" },
           ],
-          regression: {
-            compared: true,
-            baselineId: "bl",
-            metrics: [
-              {
-                metric: "outputTokensPerSec",
-                baseline: 1000,
-                current: 850,
-                changePct: -15,
-                thresholdPct: 10,
-                exceeded: true,
-              },
-            ],
-          },
         },
       },
     ],
@@ -94,7 +77,6 @@ function makeRun(overrides: Partial<AutomationRunPublic> = {}): AutomationRunPub
     verdict: "passed",
     diagnosticsRunId: null,
     evaluationRunId: null,
-    benchmarkId: null,
     startedAt: null,
     finishedAt: null,
     createdAt: "2026-09-22T00:02:00Z",
@@ -117,60 +99,15 @@ function makeRevision(overrides: Partial<DeploymentRevisionPublic> = {}): Deploy
 }
 
 describe("RevisionTimeline", () => {
-  it("shows config diff, verdict, regression metric and links", () => {
+  it("shows config diff, verdict and links", () => {
     renderTimeline();
     expect(screen.getByText("backend_version")).toBeInTheDocument();
     expect(screen.getByText("0.10.1")).toBeInTheDocument();
     expect(screen.getByText("0.11.0")).toBeInTheDocument();
-    expect(screen.getByText(/性能退化|Regressed/)).toBeInTheDocument();
-    expect(screen.getByText("-15.0%")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /压测详情|Benchmark/ })).toHaveAttribute(
-      "href",
-      "/benchmarks/b",
-    );
     expect(screen.getByRole("link", { name: /质量门禁报告|Quality gate report/ })).toHaveAttribute(
       "href",
       "/quality-gate/runs/e",
     );
-  });
-
-  it("(a) renders the 'not compared' reason and no metrics table when regression.compared is false", () => {
-    const revs = [
-      makeRevision({
-        runs: [
-          makeRun({
-            summary: {
-              steps: [{ step: "benchmark", outcome: "ok" }],
-              regression: {
-                compared: false,
-                reason: "尚无 baseline，本次结果已作为 baseline",
-                metrics: [],
-              },
-            },
-          }),
-        ],
-      }),
-    ];
-    renderTimeline(revs);
-    expect(screen.getByText(/尚无 baseline，本次结果已作为 baseline/)).toBeInTheDocument();
-    expect(screen.queryAllByRole("table")).toHaveLength(0);
-  });
-
-  it("(b) renders the baseline-established line", () => {
-    const revs = [
-      makeRevision({
-        runs: [
-          makeRun({
-            summary: {
-              steps: [{ step: "benchmark", outcome: "ok" }],
-              baselineEstablished: true,
-            },
-          }),
-        ],
-      }),
-    ];
-    renderTimeline(revs);
-    expect(screen.getByText(/已建立 Baseline|Baseline established/)).toBeInTheDocument();
   });
 
   it("(c) offers Cancel and shows the current step for a running run, and calls onCancelRun(id) on click", async () => {

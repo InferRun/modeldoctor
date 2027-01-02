@@ -18,7 +18,7 @@ export function registerGetQualityGateRun(server: McpServer, deps: McpToolDeps):
       inputShape: { runId: z.string().min(1).describe("Evaluation run id.") },
     },
     async (input) => {
-      // Surface not-found with a tool-name prefix (matching compare_benchmarks /
+      // Surface not-found with a tool-name prefix (matching
       // query_prometheus) so a polling agent gets a self-identifying error.
       try {
         const r = await deps.runs.get(deps.userId, input.runId);

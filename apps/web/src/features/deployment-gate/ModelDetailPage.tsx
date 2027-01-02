@@ -125,12 +125,6 @@ export function ModelDetailPage() {
               )}
             </div>
             <div>
-              <span className="mr-2 text-muted-foreground">{t("detail.baseline")}</span>
-              {m.baselineId ?? (
-                <span className="text-muted-foreground">{t("detail.noBaseline")}</span>
-              )}
-            </div>
-            <div>
               <span className="mr-2 text-muted-foreground">{t("detail.schedule")}</span>
               {t(`automation.scheduleOptions.${m.schedule}`)}
               {m.nextScheduledAt && (

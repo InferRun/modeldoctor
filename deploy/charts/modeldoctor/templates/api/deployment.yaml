@@ -11,7 +11,7 @@
   post-install hook,形成循环等待。initContainer 没有这个矛盾:它跑在这个 Pod 自己
   内部,Pod 被调度时它的依赖(Secret/ConfigMap/Postgres StatefulSet)已经存在于同一次
   release 的资源图里;`prisma migrate deploy` 与 seed.ts 都是幂等操作(seed.ts 对内置
-  评测集/官方压测模板做 upsert),每次 Pod 启动都重新跑一遍没有副作用。
+  评测集做 upsert),每次 Pod 启动都重新跑一遍没有副作用。
 
   等待数据库就绪(initContainer wait-for-db):有限次数重试(60 次 × 5s = 最多等 300s),
   超时显式 `exit 1`,不是永不退出的裸循环——bucket-init 的等待逻辑最初就是这个坑,已在
@@ -38,16 +38,16 @@
       这层覆盖,因为两者都是通过进程环境变量 $DATABASE_URL 读取连接串的。
 
   selector/pod 标签额外加一个 app.kubernetes.io/component: api——modeldoctor.selectorLabels
-  只有 name+instance 两个 key,postgres/minio 的 StatefulSet 与 Service 都已经在各自
-  selector 上叠加了 app.kubernetes.io/component 区分开(见 deps/postgres、deps/minio 下
+  只有 name+instance 两个 key,postgres 的 StatefulSet 与 Service 都已经在各自
+  selector 上叠加了 app.kubernetes.io/component 区分开(见 deps/postgres 下
   同名注释),但这个 Deployment 之前漏了同样的处理——这不是"不同组件共用两个公共 label
   也无妨"的设计取舍,而是遗漏:真实 kind 安装里实测复现,`kubectl exec/logs
   deploy/<fullname>`(本 chart CI 的 seed 断言、失败诊断都用这个写法)在这两个 key 之外
-  没有第三个 key 可以排除同 release 里的其它 Pod 时,会不确定地解析到 minio/postgres/
+  没有第三个 key 可以排除同 release 里的其它 Pod 时,会不确定地解析到 postgres/
   test-health 的 Pod 而不是这个 Deployment 自己的 Pod——`kubectl exec` 是按当前存活的
   匹配 Pod 列表取第一个,不是按控制器归属过滤。Service 层面这次没有实际串流量(下面
-  targetPort: http 在 postgres/minio/test 的容器上都找不到同名端口,不会被选进
-  Endpoints),但 selector 本身仍然是不干净的,一并按 postgres/minio 已有的模式修正。
+  targetPort: http 在 postgres/test 的容器上都找不到同名端口,不会被选进
+  Endpoints),但 selector 本身仍然是不干净的,一并按 postgres 已有的模式修正。
 */ -}}
 apiVersion: apps/v1
 kind: Deployment
@@ -77,7 +77,7 @@ spec:
       imagePullSecrets: {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "modeldoctor.serviceAccountName" . }}
-      automountServiceAccountToken: true   # 代码用 loadFromDefault() 访问 apiserver
+      automountServiceAccountToken: false
       terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
       securityContext: {{- toYaml .Values.podSecurityContext | nindent 8 }}
       initContainers:
@@ -116,7 +116,7 @@ spec:
               echo "==> prisma migrate deploy"
               cd /app/apps/api   # prisma 按 cwd 找 prisma/schema.prisma
               node_modules/.bin/prisma migrate deploy
-              echo "==> prisma db seed (幂等 upsert:内置评测集 + 官方压测模板)"
+              echo "==> prisma db seed (幂等 upsert:内置评测集)"
               # 不走 `prisma db seed` 包装:它 fork 的子 shell 里 node_modules/.bin 不在 PATH 上。
               node_modules/.bin/tsx prisma/seed.ts
           envFrom:
@@ -151,9 +151,8 @@ spec:
             - secretRef:
                 name: {{ . }}
             {{- end }}
-          {{- if or (and (not .Values.database.bundled) .Values.database.external.existingSecret) (and (not .Values.storage.bundled) .Values.storage.external.existingSecret) }}
+          {{- if and (not .Values.database.bundled) .Values.database.external.existingSecret }}
           env:
-            {{- if and (not .Values.database.bundled) .Values.database.external.existingSecret }}
             # database.external.existingSecret 模式:DATABASE_URL 直接从既有 Secret 注入,
             # 不经过 modeldoctor.databaseUrl,也不写进 chart 自己的 Secret。
             - name: DATABASE_URL
@@ -161,21 +160,6 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.database.external.existingSecret }}
                   key: {{ .Values.database.external.existingSecretKey }}
-            {{- end }}
-            {{- if and (not .Values.storage.bundled) .Values.storage.external.existingSecret }}
-            # storage.external.existingSecret 模式:S3 凭据直接从既有 Secret 注入(key 名固定
-            # 为 accessKey / secretKey,见 values.yaml 里 storage.external.existingSecret 的注释)。
-            - name: S3_ACCESS_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: {{ .Values.storage.external.existingSecret }}
-                  key: accessKey
-            - name: S3_SECRET_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: {{ .Values.storage.external.existingSecret }}
-                  key: secretKey
-            {{- end }}
           {{- end }}
           ports:
             - name: http

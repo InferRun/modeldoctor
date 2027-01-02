@@ -57,10 +57,11 @@ export async function refreshAccessToken(): Promise<RefreshResult> {
   });
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function request<T>(path: string, init?: RequestInit, binary = false): Promise<T> {
   const doFetch = async (token: string | null): Promise<Response> => {
     const headers = new Headers(init?.headers);
-    if (!headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+    if (!(init?.body instanceof FormData) && !headers.has("Content-Type"))
+      headers.set("Content-Type", "application/json");
     if (token) headers.set("Authorization", `Bearer ${token}`);
     return fetch(path, { ...init, headers, credentials: "include" });
   };
@@ -85,6 +86,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     }
   }
 
+  if (binary && res.ok) return (await res.blob()) as T;
   const text = await res.text();
   let data: unknown = null;
   if (text) {
@@ -111,6 +113,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  upload: <T>(path: string, body: FormData) => request<T>(path, { method: "POST", body }),
+  download: (path: string) => request<Blob>(path, undefined, true),
   get: <T>(path: string) => request<T>(path),
   post: <T>(path: string, body: unknown) =>
     request<T>(path, { method: "POST", body: JSON.stringify(body) }),

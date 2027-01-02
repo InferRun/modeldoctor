@@ -10,22 +10,6 @@ import { execFileSync } from "node:child_process";
  * `execFileSync` (not `execSync`) is used so the SQL string isn't
  * re-quoted by a shell — table names like `"User"` need to keep their
  * literal double quotes for Postgres identifier casing.
- *
- * Why DELETE in dependency order over `TRUNCATE … CASCADE`: the previous
- * cascade wiped `evaluation_profiles` because it has a SetNull FK to
- * `users` (created_by) and CASCADE on TRUNCATE ignores onDelete rules.
- * That broke the seeded built-in profiles between Playwright runs and
- * spec runs that share the same DB. Going through DELETE respects the
- * schema's onDelete: Cascade / SetNull semantics, so:
- *  - cascading children (connections, refresh_tokens, llm_judge_providers,
- *    baselines) get cleaned automatically when users go.
- *  - SetNull children (benchmarks, diagnostics_runs, benchmark_templates,
- *    custom evaluation_profiles) are deleted explicitly first.
- *  - built-in evaluation_profiles (`is_builtin = true`) survive — that's
- *    the migration-seeded data.
- *
- * Order matters because `baselines.benchmark_id` is `onDelete: Restrict`
- * (block-on-orphan): baselines must go before benchmarks.
  */
 export function resetTestDb(): void {
   const dbUrl =
@@ -33,11 +17,7 @@ export function resetTestDb(): void {
     "postgresql://modeldoctor:modeldoctor@localhost:5432/modeldoctor_test";
 
   const sql = [
-    "DELETE FROM baselines;",
     "DELETE FROM diagnostics_runs;",
-    "DELETE FROM benchmarks;",
-    "DELETE FROM benchmark_templates;",
-    "DELETE FROM evaluation_profiles WHERE is_builtin = false;",
     "DELETE FROM users;",
   ].join(" ");
 

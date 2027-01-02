@@ -22,7 +22,7 @@
     "copy": "Copy",
     "copied": "Copied",
     "format": "Format as JSON",
-    "backToBenchmarks": "Back to Benchmarks"
+    "backToResults": "Back to results"
   },
   "status": {
     "idle": "Idle",
@@ -92,9 +92,6 @@
     "invalidEnum": "Please select a valid option",
     "apiKeyControlChar": "API key must not contain control characters",
     "apiKeyTrim": "API key must not have leading or trailing whitespace",
-    "compareMinRuns": "A compare requires at least 2 benchmarks",
-    "compareMaxRuns": "Too many benchmarks (at most 10 for a discrete compare, 50 in sweep mode)",
-    "invalidCompareConfiguration": "Invalid compare configuration: every benchmark needs a stage label, and the baseline must be one of the selected benchmarks",
     "runDualVsBaselineExclusive": "Cannot enable dual-endpoint and baseline-run comparison at the same time",
     "endpointABMustDiffer": "Endpoint A and Endpoint B must be different connections"
   },
@@ -102,5 +99,37 @@
     "hint": "This action cannot be undone. Type {{keyword}} to confirm.",
     "keyword": "DELETE",
     "placeholder": "DELETE"
+  },
+  "results": {
+    "skipped": "Skipped",
+    "passed": "Passed",
+    "gatefailed": "Gate failed",
+    "error": "Error",
+    "verifiedandimported": "Verified and imported",
+    "baseline": "Baseline ",
+    "candidate": "Candidate ",
+    "importfailedChoosea": "Import failed. Choose a valid Runner archive up to 16 MiB.",
+    "downloadfailed": "Download failed",
+    "runnerresults": "Runner results",
+    "importaBenchmarkRunner": "Import a Benchmark Runner result.zip or comparison bundle to review measurements and gates.",
+    "refresh": "Refresh",
+    "verifying": "Verifying",
+    "importZIP": "Import ZIP",
+    "unabletoloadresults": "Unable to load results. Refresh to retry.",
+    "loading": "Loading…",
+    "noresultsyet": "No results yet",
+    "runatestwith": "Run a test with the standalone Runner, then import its archive.",
+    "recentimports": "Recent imports",
+    "points": "points",
+    "window": "Window",
+    "downloadZIP": "Download ZIP",
+    "outcome": "Outcome",
+    "completedrequests": "Completed requests",
+    "skippedpoints": "Skipped points",
+    "point": "Point",
+    "inputoutput": "Input / output",
+    "doneplanned": "Done / planned",
+    "result": "Result",
+    "inputandoutputshow": "Input and output show planned tokens. — indicates missing or insufficient data."
   }
 }

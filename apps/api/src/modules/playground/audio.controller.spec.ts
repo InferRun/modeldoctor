@@ -36,7 +36,6 @@ function makeConn(): DecryptedConnection {
     customHeaders: "",
     queryParams: "",
     category: "audio",
-    tokenizerHfId: null,
     prometheusDatasource: null,
     prometheusDatasourceId: null,
     serverKind: null,

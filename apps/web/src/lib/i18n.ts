@@ -3,8 +3,6 @@ import { initReactI18next } from "react-i18next";
 import { z } from "zod";
 
 import enAlerts from "@/locales/en-US/alerts.json";
-import enBenchmarkTemplates from "@/locales/en-US/benchmark-templates.json";
-import enBenchmarks from "@/locales/en-US/benchmarks.json";
 import enCommands from "@/locales/en-US/commands.json";
 import enCommon from "@/locales/en-US/common.json";
 import enConnections from "@/locales/en-US/connections.json";
@@ -13,7 +11,6 @@ import enDeploymentGate from "@/locales/en-US/deployment-gate.json";
 import enDeploymentRecipes from "@/locales/en-US/deployment-recipes.json";
 import enDiagnostics from "@/locales/en-US/diagnostics.json";
 import enEngineMetrics from "@/locales/en-US/engine-metrics.json";
-import enInsights from "@/locales/en-US/insights.json";
 import enLlmJudgeProviders from "@/locales/en-US/llm-judge-providers.json";
 import enMcpServers from "@/locales/en-US/mcp-servers.json";
 import enMe from "@/locales/en-US/me.json";
@@ -25,8 +22,6 @@ import enSettings from "@/locales/en-US/settings.json";
 import enSidebar from "@/locales/en-US/sidebar.json";
 import enSkills from "@/locales/en-US/skills.json";
 import zhAlerts from "@/locales/zh-CN/alerts.json";
-import zhBenchmarkTemplates from "@/locales/zh-CN/benchmark-templates.json";
-import zhBenchmarks from "@/locales/zh-CN/benchmarks.json";
 import zhCommands from "@/locales/zh-CN/commands.json";
 import zhCommon from "@/locales/zh-CN/common.json";
 import zhConnections from "@/locales/zh-CN/connections.json";
@@ -35,7 +30,6 @@ import zhDeploymentGate from "@/locales/zh-CN/deployment-gate.json";
 import zhDeploymentRecipes from "@/locales/zh-CN/deployment-recipes.json";
 import zhDiagnostics from "@/locales/zh-CN/diagnostics.json";
 import zhEngineMetrics from "@/locales/zh-CN/engine-metrics.json";
-import zhInsights from "@/locales/zh-CN/insights.json";
 import zhLlmJudgeProviders from "@/locales/zh-CN/llm-judge-providers.json";
 import zhMcpServers from "@/locales/zh-CN/mcp-servers.json";
 import zhMe from "@/locales/zh-CN/me.json";
@@ -55,12 +49,9 @@ void i18n.use(initReactI18next).init({
       alerts: enAlerts,
       connections: enConnections,
       diagnostics: enDiagnostics,
-      benchmarks: enBenchmarks,
-      "benchmark-templates": enBenchmarkTemplates,
       debug: enDebug,
       settings: enSettings,
       playground: enPlayground,
-      insights: enInsights,
       commands: enCommands,
       "deployment-recipes": enDeploymentRecipes,
       "deployment-gate": enDeploymentGate,
@@ -79,12 +70,9 @@ void i18n.use(initReactI18next).init({
       alerts: zhAlerts,
       connections: zhConnections,
       diagnostics: zhDiagnostics,
-      benchmarks: zhBenchmarks,
-      "benchmark-templates": zhBenchmarkTemplates,
       debug: zhDebug,
       settings: zhSettings,
       playground: zhPlayground,
-      insights: zhInsights,
       commands: zhCommands,
       "deployment-recipes": zhDeploymentRecipes,
       "deployment-gate": zhDeploymentGate,
@@ -107,12 +95,9 @@ void i18n.use(initReactI18next).init({
     "alerts",
     "connections",
     "diagnostics",
-    "benchmarks",
-    "benchmark-templates",
     "debug",
     "settings",
     "playground",
-    "insights",
     "commands",
     "deployment-recipes",
     "deployment-gate",

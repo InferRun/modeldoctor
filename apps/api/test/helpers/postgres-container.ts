@@ -22,10 +22,6 @@ export async function startPostgres(): Promise<TestDatabase> {
       env,
       stdio: "inherit",
     });
-    // Seed built-in / official content (5 evaluation_profiles, 10
-    // benchmark_templates). E2E tests like insights.e2e-spec.ts assert
-    // that `profileSlug: "default"` resolves — that only works because
-    // seed.ts populated `evaluation_profiles` on this fresh container.
     execSync("pnpm exec prisma db seed", {
       cwd: process.cwd(),
       env,

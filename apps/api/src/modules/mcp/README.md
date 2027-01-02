@@ -58,13 +58,12 @@ Restart Claude Code; the tools below show up under "modeldoctor".
 
 ## Tools (V1)
 
-### Connections / benchmarks / diagnostics
+### Connections / diagnostics
 
 | Tool | Use case |
 |---|---|
 | `discover_connection(baseUrl, apiKey?, customHeaders?)` | Probe an inference endpoint; returns inferred serverKind / models / category / suggested tags. Pre-fill for new connections. |
 | `list_connections()` | Read the saved connection library. Returns id, name, baseUrl, model, category, tags, serverKind, prometheusDatasource. apiKey is NEVER returned. |
-| `list_benchmarks(limit?, status?, connectionId?, cursor?)` | List benchmark runs newest-first. Cursor pagination. |
 | `run_diagnostics(connectionId, probes?)` | Run endpoint probes (chat-text / embeddings / rerank / image-* / audio-*) and return per-probe pass/fail. Synchronous. |
 
 ### Notification channels + event subscriptions
@@ -74,7 +73,7 @@ Restart Claude Code; the tools below show up under "modeldoctor".
 | `list_channels()` | List the caller's notification channels (email / webhook). |
 | `create_channel(name, type, target, ...)` | Create a new notification channel. |
 | `test_channel(channelId)` | Send a test notification to a channel. |
-| `subscribe(channelId, eventType, connectionId?)` | Subscribe a channel to a workflow event (`benchmark.completed` / `benchmark.failed` / `diagnostics.failed` / `automation.passed` / `automation.failed` / `automation.regressed`), optionally connection-scoped. |
+| `subscribe(channelId, eventType, connectionId?)` | Subscribe a channel to a workflow event (`diagnostics.failed` / `automation.passed` / `automation.failed`), optionally connection-scoped. |
 | `unsubscribe(subscriptionId)` | Remove an event-type subscription. |
 
 ### Alerts loop (Alertmanager → AI explanation → channel)
@@ -176,19 +175,19 @@ Example — *"Point my gpt-4o connection at the secondary Prometheus."*
 }
 ```
 
-Passing `datasourceId: null` unbinds the connection (downstream engine-metrics / benchmark adapters will see `prometheusDatasource = null` on the connection).
+Passing `datasourceId: null` unbinds the connection (downstream engine-metrics will see `prometheusDatasource = null` on the connection).
 
 ## Actuation (V1.1)
 
 ### Overview
 
 The following tools extend ModelDoctor's MCP surface to let an agent not only observe
-an inference fleet but also act on it — running benchmarks, quality-gate evaluations,
+an inference fleet but also act on it — running quality-gate evaluations,
 and live PromQL queries.
 
 ### Execute tool handshake (dry-run + confirm)
 
-`run_benchmark` and `run_quality_gate` are **execute-class** tools: they dispatch
+`run_quality_gate` are **execute-class** tools: they dispatch
 Kubernetes Jobs and consume GPU. To prevent an agent from firing expensive operations
 without human intent, both tools use a two-step dry-run → confirm handshake:
 
@@ -205,7 +204,7 @@ large real one.
 ### `MCP_ALLOW_EXECUTE`
 
 Set `MCP_ALLOW_EXECUTE=false` in `apps/api/.env` to put the MCP endpoint in
-**read-only** mode. In read-only mode `run_benchmark` and `run_quality_gate` are not
+**read-only** mode. In read-only mode `run_quality_gate` are not
 registered at all (they will not appear in `tools/list`); the five read tools below
 remain. Default is `true`.
 
@@ -215,89 +214,8 @@ remain. Default is `true`.
 |---|---|
 | `query_prometheus` | Run read-only PromQL against a connection's datasource |
 | `get_engine_metric_catalog` | List an engine's metric keys + PromQL templates |
-| `compare_benchmarks` | Align 2–5 benchmarks' metrics side by side |
-| `get_benchmark` | Poll a single benchmark to terminal status |
 | `get_quality_gate_run` | Poll a single quality-gate run |
-| `run_benchmark` | Start a benchmark (dry-run + confirm; gated by `MCP_ALLOW_EXECUTE`) |
 | `run_quality_gate` | Start a quality-gate run (dry-run + confirm; gated by `MCP_ALLOW_EXECUTE`) |
-
-#### `run_benchmark`
-
-Input:
-
-```ts
-{
-  scenario: string;        // e.g. "inference", "capacity", "gateway"
-  tool: string;            // e.g. "guidellm", "vegeta"
-  connectionId: string;    // target connection id (from list_connections)
-  name: string;            // run name (1–128 chars)
-  params: Record<string, unknown>;   // tool/scenario params (see templates or web UI)
-  templateId?: string;     // optional base template id
-  baselineId?: string;     // optional baseline benchmark id
-  confirmToken?: string;   // omit for dry-run; supply (from a prior dry-run) to execute
-}
-```
-
-**Step 1 — Dry-run** (omit `confirmToken`):
-
-```jsonc
-// tool call
-{
-  "tool": "run_benchmark",
-  "args": {
-    "scenario": "inference",
-    "tool": "guidellm",
-    "connectionId": "conn_…",
-    "name": "nightly throughput",
-    "params": { "maxConcurrency": 32, "duration": "5m" }
-  }
-}
-
-// response (structuredContent)
-{
-  "dryRun": true,
-  "willCreate": "benchmark (Kubernetes Job, consumes GPU)",
-  "target": {
-    "connectionId": "conn_…",
-    "scenario": "inference",
-    "tool": "guidellm"
-  },
-  "request": { /* normalised params — confirm these look correct */ },
-  "confirmToken": "eyJhY3Rpb24iOi…",
-  "note": "Re-call run_benchmark with the SAME params plus this confirmToken to execute."
-}
-```
-
-**Step 2 — Execute** (same params + `confirmToken` from step 1):
-
-```jsonc
-// tool call
-{
-  "tool": "run_benchmark",
-  "args": {
-    "scenario": "inference",
-    "tool": "guidellm",
-    "connectionId": "conn_…",
-    "name": "nightly throughput",
-    "params": { "maxConcurrency": 32, "duration": "5m" },
-    "confirmToken": "eyJhY3Rpb24iOi…"
-  }
-}
-
-// response (structuredContent) — the created Benchmark row
-{
-  "id": "bm_01h…",
-  "status": "running",
-  "scenario": "inference",
-  "tool": "guidellm",
-  "connectionId": "conn_…",
-  "name": "nightly throughput"
-}
-```
-
-After execute, poll status with `get_benchmark(benchmarkId)` until `status` reaches a
-terminal state (`completed` / `failed` / `cancelled`), then call `compare_benchmarks`
-to compare against a baseline.
 
 ## Adding a new tool
 

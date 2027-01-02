@@ -23,9 +23,6 @@ const seedList: ConnectionPublic[] = [
     prometheusDatasourceId: null,
     prometheusDatasource: null,
     serverKind: null,
-    tokenizerHfId: null,
-    evaluationProfileId: null,
-    evaluationProfile: null,
   },
   {
     id: "c2",
@@ -44,9 +41,6 @@ const seedList: ConnectionPublic[] = [
     prometheusDatasourceId: "ds1",
     prometheusDatasource: { id: "ds1", name: "prod-prometheus", baseUrl: "http://prom:9090" },
     serverKind: null,
-    tokenizerHfId: null,
-    evaluationProfileId: null,
-    evaluationProfile: null,
   },
 ];
 

@@ -1,11 +1,11 @@
 {
   "groups": {
     "playground": "Playground",
-    "benchmarks": "Benchmarks",
     "qualityGate": "Quality Gate",
     "deploymentGate": "Deployment Gate",
     "diagnostics": "Diagnostics",
-    "dev": "Developer"
+    "dev": "Developer",
+    "results": "Performance"
   },
   "items": {
     "playgroundChat": "Chat",
@@ -13,13 +13,6 @@
     "playgroundAudio": "Audio",
     "playgroundEmbeddings": "Embeddings",
     "playgroundRerank": "Rerank",
-    "benchmarkInference": "Inference Performance",
-    "benchmarkCapacity": "Capacity Planning",
-    "benchmarkGateway": "Gateway Load Test",
-    "benchmarkPrefixCache": "LB-strategy Validation",
-    "endpointReports": "Test Insights",
-    "compareReports": "Compare Reports",
-    "benchmarkTemplates": "Test Templates",
     "qualityGateEvaluations": "Evaluations",
     "qualityGateRuns": "Runs",
     "deploymentGateModels": "Models",
@@ -35,8 +28,6 @@
     "logout": "Logout",
     "devCharts": "Dev Charts",
     "deploymentRecipes": "Deployment Recipes",
-    "benchmarkKvCacheStress": "Engine KV / Prefix Cache",
-    "benchmarkAgent": "Agent Scenario Eval",
-    "benchmarkOmni": "Omni Realtime"
+    "results": "Runner results"
   }
 }

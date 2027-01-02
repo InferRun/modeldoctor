@@ -35,9 +35,6 @@ const SAMPLE_CONN: ConnectionPublic = {
   prometheusDatasourceId: null,
   prometheusDatasource: null,
   serverKind: null,
-  tokenizerHfId: null,
-  evaluationProfileId: null,
-  evaluationProfile: null,
 };
 
 vi.mock("@/features/connections/queries", () => ({

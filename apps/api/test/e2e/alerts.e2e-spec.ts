@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 // Hoisted mock — the Task 5 explainer e2e block exercises explainAsync end
 // to end, which hits chatCompletion. We pin a known JSON response so the
 // only thing under test is the Prom→prompt→DB pipeline, not the LLM call.
-vi.mock("../../src/modules/insights/llm-client.js", () => ({
+vi.mock("../../src/modules/llm-judge/llm-client.js", () => ({
   chatCompletion: vi.fn(async () => ({
     content: JSON.stringify({
       ai_severity: "warning",

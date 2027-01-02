@@ -13,7 +13,7 @@ type SubscribeConnectionInput = {
 /**
  * Wire a notification channel to a Connection's alerts. Distinct from the
  * existing `subscribe` tool which is for event-type subscriptions
- * (benchmark.completed etc.). This one drives the V1 alerts loop: when an
+ * (diagnostics.failed etc.). This one drives the V1 alerts loop: when an
  * AlertEvent attributed to `connectionId` fires above the floor, the
  * explainer dispatches the AI-generated narrative to `channelId`.
  *

@@ -7,7 +7,7 @@ export interface TestUser {
 
 /**
  * Register a fresh user via the UI and wait for the auto-redirect to
- * `/benchmarks`. Returns the credentials so the caller can log out and
+ * `/results`. Returns the credentials so the caller can log out and
  * back in if the spec needs that.
  *
  * Why UI (and not POST /api/auth/register): the goal of these specs is
@@ -26,6 +26,6 @@ export async function registerAndLogin(
   await page.getByLabel(/email/i).fill(email);
   await page.getByLabel(/password/i).fill(password);
   await page.getByRole("button", { name: /create account/i }).click();
-  await page.waitForURL(/\/benchmarks/, { timeout: 15_000 });
+  await page.waitForURL(/\/results/, { timeout: 15_000 });
   return { email, password };
 }

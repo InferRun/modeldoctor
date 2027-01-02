@@ -1,7 +1,7 @@
 {
   "sources": {
     "title": "GPUStack 数据源",
-    "subtitle": "连接 GPUStack，自动发现其上部署的模型服务",
+    "subtitle": "GPUStack 部署变更后自动执行诊断与质量门禁",
     "add": "添加数据源",
     "empty": {
       "title": "还没有数据源",
@@ -14,11 +14,18 @@
       "lastSync": "最近同步",
       "status": "状态"
     },
-    "status": { "ok": "正常", "error": "同步失败", "disabled": "已停用", "never": "未同步" },
+    "status": {
+      "ok": "正常",
+      "error": "同步失败",
+      "disabled": "已停用",
+      "never": "未同步"
+    },
     "sync": "立即同步",
     "synced": "同步完成，发现 {{count}} 个模型",
     "deleteConfirm": "删除数据源会同时删除其下发现的模型记录与自动化历史（已生成的连接保留）。",
-    "delete": { "title": "删除数据源「{{name}}」" },
+    "delete": {
+      "title": "删除数据源「{{name}}」"
+    },
     "sheet": {
       "createTitle": "添加 GPUStack 数据源",
       "editTitle": "编辑数据源",
@@ -38,7 +45,7 @@
   },
   "models": {
     "title": "部署门禁",
-    "subtitle": "GPUStack 部署变更后自动验收：诊断 → 质量门禁 → 压测 → Baseline 对比",
+    "subtitle": "GPUStack 部署变更后自动执行诊断与质量门禁",
     "empty": {
       "title": "还没有发现模型",
       "body": "先添加一个 GPUStack 数据源。",
@@ -67,7 +74,6 @@
   "verdict": {
     "passed": "通过",
     "failed": "未通过",
-    "regressed": "性能退化",
     "error": "执行出错",
     "superseded": "已被取代",
     "running": "运行中",
@@ -81,8 +87,6 @@
     "routeManual": "手动指定",
     "pickRoute": "选择路由",
     "connection": "连接",
-    "baseline": "Baseline",
-    "noBaseline": "首次压测成功后自动建立",
     "schedule": "定时回归",
     "nextRun": "下次运行",
     "timeline": "部署版本",
@@ -96,20 +100,25 @@
     "cancelFailed": "取消失败：{{error}}",
     "steps": {
       "diagnostics": "诊断",
-      "quality_gate": "质量门禁",
-      "benchmark": "压测",
-      "compare": "Baseline 对比"
+      "quality_gate": "质量门禁"
     },
-    "outcome": { "ok": "通过", "failed": "未通过", "error": "出错", "skipped": "跳过" },
-    "trigger": { "enable": "开启时", "revision": "部署变更", "schedule": "定时", "manual": "手动" },
-    "regression": {
-      "title": "性能对比",
-      "notCompared": "未对比：{{reason}}",
-      "metric": { "outputTokensPerSec": "输出吞吐", "ttft.p95": "TTFT p95", "itl.p95": "ITL p95" },
-      "baselineEstablished": "已建立 Baseline"
+    "outcome": {
+      "ok": "通过",
+      "failed": "未通过",
+      "error": "出错",
+      "skipped": "跳过"
+    },
+    "trigger": {
+      "enable": "开启时",
+      "revision": "部署变更",
+      "schedule": "定时",
+      "manual": "手动"
     },
     "gateWarning": "质量门禁为警告级别（视为通过）",
-    "links": { "diagnostics": "诊断详情", "evaluation": "质量门禁报告", "benchmark": "压测详情" }
+    "links": {
+      "diagnostics": "诊断详情",
+      "evaluation": "质量门禁报告"
+    }
   },
   "automation": {
     "title": "自动化配置",
@@ -117,9 +126,12 @@
     "steps": "测试步骤",
     "evaluation": "质量门禁评测集",
     "passRateMin": "最低通过率",
-    "template": "压测模板",
     "schedule": "定时回归",
-    "scheduleOptions": { "off": "关闭", "daily": "每天", "weekly": "每周" },
+    "scheduleOptions": {
+      "off": "关闭",
+      "daily": "每天",
+      "weekly": "每周"
+    },
     "thresholds": "退化阈值（%）",
     "tpsDrop": "输出吞吐下降超过",
     "ttftRise": "TTFT p95 上升超过",

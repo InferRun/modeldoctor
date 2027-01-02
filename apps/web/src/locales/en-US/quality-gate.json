@@ -1,4 +1,9 @@
 {
+  "dateFilter": {
+    "createdAfter": "From",
+    "createdBefore": "Until",
+    "clearRange": "Clear date range"
+  },
   "nav": {
     "title": "Quality Gate"
   },

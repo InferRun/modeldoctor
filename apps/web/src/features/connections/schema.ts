@@ -10,7 +10,6 @@ const baseShape = {
   model: z.string().default(""),
   customHeaders: z.string(),
   queryParams: z.string(),
-  tokenizerHfId: z.string(),
   // Bind to a saved Prometheus datasource for AI alert explanation.
   // `undefined` lets the API auto-fill the org-default datasource on create;
   // `null` explicitly unbinds; a string id must reference an existing row.

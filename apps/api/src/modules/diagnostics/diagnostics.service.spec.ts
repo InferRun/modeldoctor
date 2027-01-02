@@ -16,7 +16,6 @@ function makeConn(overrides: Partial<DecryptedConnection> & { id: string }): Dec
     customHeaders: "",
     queryParams: "",
     category: "chat",
-    tokenizerHfId: null,
     prometheusDatasource: null,
     prometheusDatasourceId: null,
     serverKind: null,

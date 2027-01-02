@@ -22,9 +22,6 @@ const list: ConnectionPublic[] = [
     prometheusDatasourceId: null,
     prometheusDatasource: null,
     serverKind: null,
-    tokenizerHfId: null,
-    evaluationProfileId: null,
-    evaluationProfile: null,
   },
   {
     id: "c-embed",
@@ -43,9 +40,6 @@ const list: ConnectionPublic[] = [
     prometheusDatasourceId: null,
     prometheusDatasource: null,
     serverKind: null,
-    tokenizerHfId: null,
-    evaluationProfileId: null,
-    evaluationProfile: null,
   },
 ];
 

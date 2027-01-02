@@ -16,7 +16,7 @@ import { CurrentUser } from "../../common/decorators/current-user.decorator.js";
 import { PrismaService } from "../../database/prisma.service.js";
 import type { JwtPayload } from "../auth/jwt.strategy.js";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard.js";
-import { inspectArchive, limit } from "./archive.js";
+import { inspectArchive, limit, metrics, splitResults } from "./archive.js";
 
 const select = { sha256: true, model: true, code: true, points: true, createdAt: true };
 @Injectable()
@@ -30,6 +30,9 @@ export class ArchiveService {
       update: { model: info.model },
       select,
     });
+  }
+  import(ownerId: string, content: Buffer) {
+    return this.db.$transaction(splitResults(content).map((bytes) => this.save(ownerId, bytes)));
   }
   list(ownerId: string) {
     return this.db.inferRunArchive.findMany({
@@ -56,6 +59,15 @@ class InferRunController {
   @UseInterceptors(FileInterceptor("file", { limits: { fileSize: limit, files: 1, fields: 0 } }))
   upload(@CurrentUser() user: JwtPayload, @UploadedFile() file: { buffer: Buffer }) {
     return this.service.save(user.sub, file?.buffer);
+  }
+  @Post("import")
+  @UseInterceptors(FileInterceptor("file", { limits: { fileSize: limit, files: 1, fields: 0 } }))
+  import(@CurrentUser() user: JwtPayload, @UploadedFile() file: { buffer: Buffer }) {
+    return this.service.import(user.sub, file?.buffer);
+  }
+  @Get(":sha256/metrics")
+  async metrics(@CurrentUser() user: JwtPayload, @Param("sha256") sha: string) {
+    return metrics(await this.service.get(user.sub, sha));
   }
   @Get()
   list(@CurrentUser() user: JwtPayload) {

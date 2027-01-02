@@ -47,18 +47,8 @@ export const connectionPublicSchema = z.object({
     })
     .nullable(),
   serverKind: serverKindSchema.nullable(),
-  tokenizerHfId: z.string().nullable(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
-  evaluationProfileId: z.string().nullable(),
-  evaluationProfile: z
-    .object({
-      id: z.string(),
-      slug: z.string(),
-      name: z.string(),
-      nameKey: z.string().nullable(),
-    })
-    .nullable(),
 });
 export type ConnectionPublic = z.infer<typeof connectionPublicSchema>;
 
@@ -91,8 +81,6 @@ export const createConnectionSchema = z.object({
   // null → explicit unbind; string → must reference an existing datasource.
   prometheusDatasourceId: z.string().nullish(),
   serverKind: serverKindSchema.nullable().optional(),
-  tokenizerHfId: z.string().nullable().optional(),
-  evaluationProfileId: z.string().nullable().optional(),
 });
 export type CreateConnection = z.infer<typeof createConnectionSchema>;
 

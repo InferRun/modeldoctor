@@ -14,16 +14,12 @@ import { DatabaseModule } from "./database/database.module.js";
 import { AlertsModule } from "./modules/alerts/alerts.module.js";
 import { AuthModule } from "./modules/auth/auth.module.js";
 import { JwtAuthGuard } from "./modules/auth/jwt-auth.guard.js";
-import { BaselineModule } from "./modules/baseline/baseline.module.js";
-import { BenchmarkModule } from "./modules/benchmark/benchmark.module.js";
-import { BenchmarkTemplateModule } from "./modules/benchmark-template/benchmark-template.module.js";
 import { ConnectionModule } from "./modules/connection/connection.module.js";
 import { DebugProxyModule } from "./modules/debug-proxy/debug-proxy.module.js";
 import { DiagnosticsModule } from "./modules/diagnostics/diagnostics.module.js";
 import { EngineMetricsModule } from "./modules/engine-metrics/engine-metrics.module.js";
 import { HealthModule } from "./modules/health/health.module.js";
 import { InferRunModule } from "./modules/inferrun/inferrun.module.js";
-import { InsightsModule } from "./modules/insights/insights.module.js";
 import { LlmJudgeModule } from "./modules/llm-judge/llm-judge.module.js";
 import { McpModule } from "./modules/mcp/mcp.module.js";
 import { McpServerModule } from "./modules/mcp-server/mcp-server.module.js";
@@ -33,7 +29,6 @@ import { PlaygroundModule } from "./modules/playground/playground.module.js";
 import { PlaygroundAgentModule } from "./modules/playground-agent/playground-agent.module.js";
 import { PrometheusDatasourceModule } from "./modules/prometheus-datasource/prometheus-datasource.module.js";
 import { QualityGateModule } from "./modules/quality-gate/quality-gate.module.js";
-import { SavedComparesModule } from "./modules/saved-compares/saved-compares.module.js";
 import { SkillModule } from "./modules/skill/skill.module.js";
 import { UsersModule } from "./modules/users/users.module.js";
 
@@ -78,23 +73,18 @@ import { UsersModule } from "./modules/users/users.module.js";
       },
     }),
     HealthModule,
-    InsightsModule,
     QualityGateModule,
-    SavedComparesModule,
     LlmJudgeModule,
     DebugProxyModule,
     DiagnosticsModule,
     EngineMetricsModule,
     PlaygroundModule,
     PlaygroundAgentModule,
-    BenchmarkModule,
-    BenchmarkTemplateModule,
     ConnectionModule,
     PrometheusDatasourceModule,
     ScheduleModule.forRoot(),
     UsersModule,
     AuthModule,
-    BaselineModule,
     InferRunModule,
     PlatformSourceModule,
     NotificationsModule,

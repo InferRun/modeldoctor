@@ -58,22 +58,22 @@ describe("NotifyService", () => {
     // A has no filter; B filters connection-a; C filters connection-b.
     await prisma.notificationSubscription.createMany({
       data: [
-        { channelId: channelA, eventType: "benchmark.completed" },
+        { channelId: channelA, eventType: "automation.passed" },
         {
           channelId: channelB,
-          eventType: "benchmark.completed",
+          eventType: "automation.passed",
           filter: { connectionId: "conn-a" },
         },
         {
           channelId: channelC,
-          eventType: "benchmark.completed",
+          eventType: "automation.passed",
           filter: { connectionId: "conn-b" },
         },
       ],
     });
 
     await svc.emit({
-      eventType: "benchmark.completed",
+      eventType: "automation.passed",
       userId,
       connectionId: "conn-a",
       payload: { name: "b-1" },
@@ -107,10 +107,10 @@ describe("NotifyService", () => {
       data: { userId: other.id, type: "slack", name: "oth", config: { url: "v1:o:o:o" } },
     });
     await prisma.notificationSubscription.create({
-      data: { channelId: otherCh.id, eventType: "benchmark.completed" },
+      data: { channelId: otherCh.id, eventType: "automation.passed" },
     });
 
-    await svc.emit({ eventType: "benchmark.completed", userId, payload: {} });
+    await svc.emit({ eventType: "automation.passed", userId, payload: {} });
     const deliveries = await prisma.notificationDelivery.findMany({
       where: { channelId: otherCh.id },
     });

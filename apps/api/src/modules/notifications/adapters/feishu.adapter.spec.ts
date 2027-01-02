@@ -19,7 +19,7 @@ describe("sendFeishu", () => {
   it("POSTs Feishu schema with [ModelDoctor]-prefixed text", async () => {
     fetchMock.mockResolvedValueOnce(new Response('{"code":0,"msg":"ok"}', { status: 200 }));
     await sendFeishu("https://open.feishu.cn/open-apis/bot/v2/hook/abcd", {
-      eventType: "benchmark.completed",
+      eventType: "diagnostics.failed",
       payload: { name: "bench-1", status: "completed", connectionId: "c1" },
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -30,7 +30,7 @@ describe("sendFeishu", () => {
     };
     expect(parsed.msg_type).toBe("text");
     expect(parsed.content.text.startsWith("[ModelDoctor]")).toBe(true);
-    expect(parsed.content.text).toContain("benchmark.completed");
+    expect(parsed.content.text).toContain("diagnostics.failed");
     expect(parsed.content.text).toContain("bench-1");
   });
 

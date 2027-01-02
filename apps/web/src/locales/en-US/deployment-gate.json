@@ -1,7 +1,7 @@
 {
   "sources": {
     "title": "GPUStack sources",
-    "subtitle": "Connect GPUStack to discover the model services deployed on it",
+    "subtitle": "Run diagnostics and quality checks after GPUStack deployment changes.",
     "add": "Add source",
     "empty": {
       "title": "No sources yet",
@@ -23,7 +23,9 @@
     "sync": "Sync now",
     "synced": "Synced, {{count}} models found",
     "deleteConfirm": "Deleting the source also deletes its discovered models and automation history (generated connections are kept).",
-    "delete": { "title": "Delete source \"{{name}}\"" },
+    "delete": {
+      "title": "Delete source \"{{name}}\""
+    },
     "sheet": {
       "createTitle": "Add GPUStack source",
       "editTitle": "Edit source",
@@ -43,7 +45,7 @@
   },
   "models": {
     "title": "Deployment gate",
-    "subtitle": "Automatic acceptance after GPUStack deployment changes: diagnostics → quality gate → benchmark → baseline compare",
+    "subtitle": "Run diagnostics and quality checks after GPUStack deployment changes.",
     "empty": {
       "title": "No models discovered yet",
       "body": "Add a GPUStack source first.",
@@ -72,7 +74,6 @@
   "verdict": {
     "passed": "Passed",
     "failed": "Failed",
-    "regressed": "Regressed",
     "error": "Error",
     "superseded": "Superseded",
     "running": "Running",
@@ -86,8 +87,6 @@
     "routeManual": "Manual",
     "pickRoute": "Pick route",
     "connection": "Connection",
-    "baseline": "Baseline",
-    "noBaseline": "Created automatically after the first successful benchmark",
     "schedule": "Scheduled regression",
     "nextRun": "Next run",
     "timeline": "Deployment revisions",
@@ -101,32 +100,24 @@
     "cancelFailed": "Cancel failed: {{error}}",
     "steps": {
       "diagnostics": "Diagnostics",
-      "quality_gate": "Quality gate",
-      "benchmark": "Benchmark",
-      "compare": "Baseline compare"
+      "quality_gate": "Quality gate"
     },
-    "outcome": { "ok": "OK", "failed": "Failed", "error": "Error", "skipped": "Skipped" },
+    "outcome": {
+      "ok": "OK",
+      "failed": "Failed",
+      "error": "Error",
+      "skipped": "Skipped"
+    },
     "trigger": {
       "enable": "On enable",
       "revision": "Deployment change",
       "schedule": "Scheduled",
       "manual": "Manual"
     },
-    "regression": {
-      "title": "Performance comparison",
-      "notCompared": "Not compared: {{reason}}",
-      "metric": {
-        "outputTokensPerSec": "Output throughput",
-        "ttft.p95": "TTFT p95",
-        "itl.p95": "ITL p95"
-      },
-      "baselineEstablished": "Baseline established"
-    },
     "gateWarning": "Quality gate returned a warning (treated as pass)",
     "links": {
       "diagnostics": "Diagnostics",
-      "evaluation": "Quality gate report",
-      "benchmark": "Benchmark"
+      "evaluation": "Quality gate report"
     }
   },
   "automation": {
@@ -135,9 +126,12 @@
     "steps": "Steps",
     "evaluation": "Quality gate evaluation",
     "passRateMin": "Minimum pass rate",
-    "template": "Benchmark template",
     "schedule": "Scheduled regression",
-    "scheduleOptions": { "off": "Off", "daily": "Daily", "weekly": "Weekly" },
+    "scheduleOptions": {
+      "off": "Off",
+      "daily": "Daily",
+      "weekly": "Weekly"
+    },
     "thresholds": "Regression thresholds (%)",
     "tpsDrop": "Output throughput drops by more than",
     "ttftRise": "TTFT p95 rises by more than",

@@ -52,25 +52,12 @@ export type TestPlatformSourceResponse = z.infer<typeof testPlatformSourceRespon
 export const discoveredModelStatusSchema = z.enum(["new", "active", "unroutable", "removed"]);
 export type DiscoveredModelStatus = z.infer<typeof discoveredModelStatusSchema>;
 
-export const AUTOMATION_STEPS = ["diagnostics", "quality_gate", "benchmark"] as const;
+export const AUTOMATION_STEPS = ["diagnostics", "quality_gate"] as const;
 export const automationStepSchema = z.enum(AUTOMATION_STEPS);
 export type AutomationStep = z.infer<typeof automationStepSchema>;
 
 export const automationScheduleSchema = z.enum(["off", "daily", "weekly"]);
 export type AutomationSchedule = z.infer<typeof automationScheduleSchema>;
-
-export const regressionThresholdsSchema = z.object({
-  outputTokensPerSecDropPct: z.number().min(0).max(100),
-  ttftP95RisePct: z.number().min(0).max(1000),
-  itlP95RisePct: z.number().min(0).max(1000),
-});
-export type RegressionThresholds = z.infer<typeof regressionThresholdsSchema>;
-
-export const DEFAULT_REGRESSION_THRESHOLDS: RegressionThresholds = {
-  outputTokensPerSecDropPct: 10,
-  ttftP95RisePct: 15,
-  itlP95RisePct: 15,
-};
 
 export const DEFAULT_GATE_CONFIG = { passRateMin: 0.9 } as const;
 
@@ -80,42 +67,17 @@ export type AutomationTrigger = z.infer<typeof automationTriggerSchema>;
 export const automationRunStatusSchema = z.enum(["pending", "running", "completed", "cancelled"]);
 export type AutomationRunStatus = z.infer<typeof automationRunStatusSchema>;
 
-export const automationVerdictSchema = z.enum([
-  "passed",
-  "failed",
-  "regressed",
-  "error",
-  "superseded",
-]);
+export const automationVerdictSchema = z.enum(["passed", "failed", "error", "superseded"]);
 export type AutomationVerdict = z.infer<typeof automationVerdictSchema>;
-
-export const regressionMetricSchema = z.object({
-  metric: z.enum(["outputTokensPerSec", "ttft.p95", "itl.p95"]),
-  baseline: z.number().nullable(),
-  current: z.number().nullable(),
-  changePct: z.number().nullable(),
-  thresholdPct: z.number(),
-  exceeded: z.boolean(),
-});
-export type RegressionMetric = z.infer<typeof regressionMetricSchema>;
 
 export const automationSummarySchema = z.object({
   steps: z.array(
     z.object({
-      step: z.union([automationStepSchema, z.literal("compare")]),
+      step: automationStepSchema,
       outcome: z.enum(["ok", "failed", "error", "skipped"]),
       message: z.string().optional(),
     }),
   ),
-  regression: z
-    .object({
-      compared: z.boolean(),
-      reason: z.string().optional(),
-      baselineId: z.string().optional(),
-      metrics: z.array(regressionMetricSchema),
-    })
-    .optional(),
-  baselineEstablished: z.boolean().optional(),
   gateWarning: z.boolean().optional(),
   /** Why the run was cancelled, e.g. its model vanished from GPUStack. */
   reason: z.string().optional(),
@@ -132,7 +94,6 @@ export const automationRunSchema = z.object({
   verdict: automationVerdictSchema.nullable(),
   diagnosticsRunId: z.string().nullable(),
   evaluationRunId: z.string().nullable(),
-  benchmarkId: z.string().nullable(),
   summary: automationSummarySchema.nullable(),
   startedAt: z.string().nullable(),
   finishedAt: z.string().nullable(),
@@ -165,11 +126,8 @@ export const discoveredModelSchema = z.object({
   steps: z.array(automationStepSchema),
   evaluationId: z.string().nullable(),
   gateConfig: gateConfigSchema.nullable(),
-  benchmarkTemplateId: z.string().nullable(),
   schedule: automationScheduleSchema,
   nextScheduledAt: z.string().nullable(),
-  baselineId: z.string().nullable(),
-  regressionThresholds: regressionThresholdsSchema.nullable(),
   lastRun: automationRunSchema.nullable(),
 });
 export type DiscoveredModelPublic = z.infer<typeof discoveredModelSchema>;
@@ -179,10 +137,7 @@ export const updateDiscoveredModelSchema = z.object({
   steps: z.array(automationStepSchema).min(1).optional(),
   evaluationId: z.string().min(1).nullable().optional(),
   gateConfig: gateConfigSchema.nullable().optional(),
-  benchmarkTemplateId: z.string().min(1).nullable().optional(),
   schedule: automationScheduleSchema.optional(),
-  baselineId: z.string().min(1).nullable().optional(),
-  regressionThresholds: regressionThresholdsSchema.nullable().optional(),
   /** 手动指定 GPUStack 路由名（置 routeOverride=true）；null = 恢复自动解析 */
   routeName: z.string().min(1).nullable().optional(),
 });

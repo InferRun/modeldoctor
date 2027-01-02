@@ -6,7 +6,7 @@ import { type DeliveryPayload, type DispatchOptions, NotificationDeliveryError }
  * 钉钉 custom robot. Two payload shapes depending on the event:
  *
  *   text     — `{ msgtype: "text", text: { content: "<plain>" } }`
- *              Used for short events (test, benchmark.*, diagnostics.*).
+ *              Used for short events (test, diagnostics.*).
  *
  *   markdown — `{ msgtype: "markdown", markdown: { title, text } }`
  *              Used for `alert.explained` because the payload carries an

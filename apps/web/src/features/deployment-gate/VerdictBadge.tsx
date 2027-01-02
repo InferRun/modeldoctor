@@ -14,7 +14,6 @@ type BadgeVariant = NonNullable<BadgeProps["variant"]>;
 const VERDICT_VARIANT: Record<AutomationVerdict, BadgeVariant> = {
   passed: "success",
   failed: "destructive",
-  regressed: "destructive",
   error: "destructive",
   superseded: "outline",
 };

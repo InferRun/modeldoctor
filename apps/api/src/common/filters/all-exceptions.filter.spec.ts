@@ -71,16 +71,19 @@ describe("AllExceptionsFilter", () => {
   it("case 4: HttpException with registered domain code → domain code surfaces", () => {
     const { host, response } = makeHost();
     filter.catch(
-      new ForbiddenException({
-        message: "template forbidden",
-        code: "BENCHMARK_TEMPLATE_FORBIDDEN",
-      }),
+      new HttpException(
+        {
+          message: "datasource missing",
+          code: ErrorCodes.PROMETHEUS_DATASOURCE_NOT_FOUND,
+        },
+        HttpStatus.NOT_FOUND,
+      ),
       host,
     );
     const body = response.body as { error: { code: string; message: string } };
-    expect(body.error.code).toBe("BENCHMARK_TEMPLATE_FORBIDDEN");
-    expect(body.error.message).toBe("template forbidden");
-    expect(response.statusCode).toBe(403);
+    expect(body.error.code).toBe(ErrorCodes.PROMETHEUS_DATASOURCE_NOT_FOUND);
+    expect(body.error.message).toBe("datasource missing");
+    expect(response.statusCode).toBe(404);
   });
 
   it("case 5: HttpException with unregistered code → falls back to HTTP-status default", () => {
@@ -98,7 +101,11 @@ describe("AllExceptionsFilter", () => {
     const { host, response } = makeHost();
     filter.catch(
       new HttpException(
-        { message: "bad input", code: "BENCHMARK_PARAMS_INVALID", details: [{ field: "x" }] },
+        {
+          message: "bad input",
+          code: ErrorCodes.PROMETHEUS_DATASOURCE_NAME_TAKEN,
+          details: [{ field: "x" }],
+        },
         HttpStatus.BAD_REQUEST,
       ),
       host,

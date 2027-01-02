@@ -26,11 +26,9 @@ function isNonEmptyString(v: unknown): v is string {
  * Per-eventType shape:
  *   test                — `[ModelDoctor] test: <message>`
  *   alert.explained     — `[ModelDoctor] alert <alertName> severity=<sev> connection=<name|id>`
- *   benchmark.*         — `[ModelDoctor] <eventType> <name|runId> [status=<s>] [connection=<id>]`
- *   diagnostics.failed  — same fallback as benchmark.*
  *   automation.*        — `[ModelDoctor] <eventType> <modelName|discoveredModelId> [verdict=<v>] [trigger=<t>]`
  *
- * The fallback for unknown eventTypes mirrors the benchmark shape (name +
+ * The fallback for unknown eventTypes mirrors the diagnostics shape (name +
  * status + connection), since most workflow events follow that pattern.
  */
 export function formatText(body: DeliveryPayload): string {
@@ -42,7 +40,7 @@ export function formatText(body: DeliveryPayload): string {
     return `[ModelDoctor] test: ${message}`;
   }
 
-  if (ev === "automation.passed" || ev === "automation.failed" || ev === "automation.regressed") {
+  if (ev === "automation.passed" || ev === "automation.failed") {
     // Keeps the `[ModelDoctor]` prefix (see doc comment above) so DingTalk /
     // Feishu bots configured with "ModelDoctor" as their security keyword
     // still accept the message — DingTalk rejects non-matching content with
@@ -74,9 +72,8 @@ export function formatText(body: DeliveryPayload): string {
     return `[ModelDoctor] alert ${alertName} severity=${severity}${tail}`;
   }
 
-  // Benchmark-style fallback (unchanged from the original shape): name (or
+  // Diagnostics fallback (unchanged from the original shape): name (or
   // runId), optional status, optional connection id. Same for
-  // benchmark.completed / benchmark.failed / diagnostics.failed.
   const name = isNonEmptyString(p.name)
     ? p.name
     : isNonEmptyString(p.runId)

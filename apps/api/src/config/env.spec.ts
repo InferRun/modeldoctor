@@ -12,17 +12,6 @@ const validEnv = () => ({
   JWT_ACCESS_SECRET: "x".repeat(48),
   CONNECTION_API_KEY_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64"),
   ALERTMANAGER_WEBHOOK_SECRET: "z".repeat(48),
-  RUNNER_IMAGE_GUIDELLM: "md-runner-guidellm:test",
-  RUNNER_IMAGE_VEGETA: "md-runner-vegeta:test",
-  RUNNER_IMAGE_EVALSCOPE: "md-runner-evalscope:test",
-  RUNNER_IMAGE_AIPERF: "md-runner-aiperf:test",
-  RUNNER_IMAGE_TAU3: "md-runner-tau3:test",
-  RUNNER_IMAGE_VLLM_OMNI_BENCH: "md-runner-vllm-omni-bench:test",
-  // S3-compatible object storage (required since Phase 2).
-  S3_ENDPOINT: "http://localhost:9999",
-  S3_ACCESS_KEY: "test-access-key",
-  S3_SECRET_KEY: "test-secret-key",
-  S3_BUCKET: "test-bucket",
 });
 
 describe("validateEnv", () => {
@@ -32,8 +21,6 @@ describe("validateEnv", () => {
     expect(env.PORT).toBe(3001);
     expect(env.LOG_LEVEL).toBe("info");
     expect(env.CORS_ORIGINS).toEqual(["http://localhost:5173"]);
-    expect(env.BENCHMARK_K8S_NAMESPACE).toBe("modeldoctor-benchmarks");
-    expect(env.BENCHMARK_DEFAULT_MAX_DURATION_SECONDS).toBe(1800);
   });
 
   it("accepts the same env in production", () => {
@@ -65,17 +52,6 @@ describe("validateEnv", () => {
       "JWT_ACCESS_SECRET",
       "CONNECTION_API_KEY_ENCRYPTION_KEY",
       "ALERTMANAGER_WEBHOOK_SECRET",
-      "RUNNER_IMAGE_GUIDELLM",
-      "RUNNER_IMAGE_VEGETA",
-      "RUNNER_IMAGE_EVALSCOPE",
-      "RUNNER_IMAGE_AIPERF",
-      "RUNNER_IMAGE_TAU3",
-      "RUNNER_IMAGE_VLLM_OMNI_BENCH",
-      // S3 (required since Phase 2 — S3_REGION has a default so excluded)
-      "S3_ENDPOINT",
-      "S3_ACCESS_KEY",
-      "S3_SECRET_KEY",
-      "S3_BUCKET",
     ] as const;
 
     for (const key of requiredKeys) {

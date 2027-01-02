@@ -4,7 +4,7 @@ import {
   type ProbeName,
   type ServerKind,
 } from "@modeldoctor/contracts";
-import type { GpustackModel, GpustackRoute } from "../gpustack/types.js";
+import type { GpustackRoute } from "../gpustack/types.js";
 
 const CATEGORY_MAP: Record<string, ModalityCategory> = {
   llm: "chat",
@@ -50,10 +50,4 @@ export function resolveDedicatedRoute(modelId: number, routes: GpustackRoute[]):
   const r = routes.find((x) => x.created_model_id === modelId && x.targets === 1);
   if (!r) return null;
   return r.effective_name || r.name;
-}
-
-export function tokenizerFromSource(m: GpustackModel): string | null {
-  if (m.source === "huggingface") return m.huggingface_repo_id ?? null;
-  if (m.source === "model_scope") return m.model_scope_model_id ?? null;
-  return null;
 }

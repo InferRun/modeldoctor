@@ -33,7 +33,6 @@ function fakeConnection(): DecryptedConnection {
     customHeaders: "",
     queryParams: "",
     category: null,
-    tokenizerHfId: null,
     prometheusDatasource: null,
     prometheusDatasourceId: null,
     serverKind: null,

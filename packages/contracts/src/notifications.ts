@@ -1,11 +1,8 @@
 export type ChannelType = "slack" | "webhook" | "feishu" | "dingtalk";
 export type NotificationEventType =
-  | "benchmark.completed"
-  | "benchmark.failed"
   | "diagnostics.failed"
   | "automation.passed"
-  | "automation.failed"
-  | "automation.regressed";
+  | "automation.failed";
 
 export interface Channel {
   id: string;
