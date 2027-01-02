@@ -17,6 +17,7 @@ import { PrismaService } from "../../database/prisma.service.js";
 import type { JwtPayload } from "../auth/jwt.strategy.js";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard.js";
 import { inspectArchive, limit, metrics, splitResults } from "./archive.js";
+import { AgentController, Dispatch, TaskController } from "./dispatch.js";
 
 const select = { sha256: true, model: true, code: true, points: true, createdAt: true };
 @Injectable()
@@ -42,6 +43,14 @@ export class ArchiveService {
       select,
     });
   }
+  async metadata(ownerId: string, sha256: string) {
+    const row = await this.db.inferRunArchive.findUnique({
+      where: { ownerId_sha256: { ownerId, sha256 } },
+      select,
+    });
+    if (!row) throw new NotFoundException();
+    return row;
+  }
   async get(ownerId: string, sha256: string) {
     const row = await this.db.inferRunArchive.findUnique({
       where: { ownerId_sha256: { ownerId, sha256 } },
@@ -65,6 +74,10 @@ class InferRunController {
   import(@CurrentUser() user: JwtPayload, @UploadedFile() file: { buffer: Buffer }) {
     return this.service.import(user.sub, file?.buffer);
   }
+  @Get(":sha256/metadata")
+  metadata(@CurrentUser() user: JwtPayload, @Param("sha256") sha: string) {
+    return this.service.metadata(user.sub, sha);
+  }
   @Get(":sha256/metrics")
   async metrics(@CurrentUser() user: JwtPayload, @Param("sha256") sha: string) {
     return metrics(await this.service.get(user.sub, sha));
@@ -81,5 +94,8 @@ class InferRunController {
     });
   }
 }
-@Module({ controllers: [InferRunController], providers: [ArchiveService] })
+@Module({
+  controllers: [InferRunController, TaskController, AgentController],
+  providers: [ArchiveService, Dispatch],
+})
 export class InferRunModule {}

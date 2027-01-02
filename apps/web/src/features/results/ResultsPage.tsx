@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api-client";
 import { useAuthStore } from "@/stores/auth-store";
+import { DispatchPanel } from "./DispatchPanel";
 
 const path = "/api/inferrun/archives";
 type Archive = { sha256: string; model: string; points: number; code: number; createdAt: string };
@@ -42,7 +43,10 @@ export function ResultsPage() {
   const [message, setMessage] = useState("");
   const file = useRef<HTMLInputElement>(null);
   const list = useQuery({ queryKey: ["archives", owner], queryFn: () => api.get<Archive[]>(path) });
-  const items = list.data ?? [];
+  const [extra, setExtra] = useState<Archive>();
+  const recent = list.data ?? [];
+  const items =
+    extra && !recent.some((a) => a.sha256 === extra.sha256) ? [extra, ...recent] : recent;
   const active = items.find((r) => r.sha256 === selected) ?? items[0];
   const details = useQuery({
     queryKey: ["archive", owner, active?.sha256],
@@ -135,6 +139,16 @@ export function ResultsPage() {
           </Button>
         </div>
       </header>
+      <DispatchPanel
+        key={owner}
+        owner={owner}
+        onResult={async (sha) => {
+          const response = await list.refetch();
+          if (!response.data?.some((a) => a.sha256 === sha))
+            setExtra(await api.get<Archive>(path + "/" + sha + "/metadata"));
+          setSelected(sha);
+        }}
+      />
       {message && (
         <p role="status" className="text-sm">
           {message}

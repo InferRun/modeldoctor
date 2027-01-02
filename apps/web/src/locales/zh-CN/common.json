@@ -131,5 +131,29 @@
     "doneplanned": "完成 / 计划",
     "result": "结论",
     "inputandoutputshow": "输入和输出为计划 token 数。— 表示未提供或样本不足。"
+  },
+  "dispatch": {
+    "title": "任务分发",
+    "hint": "只运行执行器预先发布的本地计划。撤销令牌会停止领取和回传，已启动的容器仍需在执行端管理。",
+    "name": "执行器名称（英文、数字、下划线或短横线）",
+    "register": "登记执行器",
+    "once": "令牌仅显示一次。选中并复制到执行端环境变量 INFERRUN_RUNNER_TOKEN，勿写入仓库。",
+    "saved": "已保存，隐藏令牌",
+    "revoke": "撤销",
+    "keep": "保留",
+    "confirm": "确认撤销并取消任务",
+    "online": "在线",
+    "offline": "离线",
+    "select": "选择在线执行器与计划",
+    "queue": "加入队列",
+    "cancel": "取消排队",
+    "queued": "排队中",
+    "failed": "执行失败",
+    "running": "运行中",
+    "completed": "已归档",
+    "expired": "租约已过期",
+    "cancelled": "已取消",
+    "view": "查看结果",
+    "error": "操作失败，请检查执行器状态及计划后刷新。"
   }
 }

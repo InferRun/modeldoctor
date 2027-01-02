@@ -168,3 +168,21 @@ Conventions and the full debt list live in [`docs/project-standards.md`](docs/pr
 ## License
 
 MIT
+
+## Optional task dispatch
+
+Open **Runner results → Task dispatch**. Register a runner, copy its one-time token to the execution host and start the independent Runner's `ci/pull.py` with a local plan map. Use HTTPS or an SSH tunnel. This feature needs the PostgreSQL migration shipped with the API. It needs no shared disk, Docker socket, cluster token or message broker on the platform.
+
+An online runner advertises local plan names. Select one to queue a task. A queued task can be cancelled. A runner can hold one active task, renewed every 20 seconds. If the 120-second lease expires, the result is rejected and the task will not be automatically rerun. Check the execution host before submitting a replacement. Revocation invalidates the runner token and cancels outstanding tasks on the platform. Stop live containers separately on the host.
+
+Archived means that a verified ZIP was received. Read the result code separately (0 success, 10 gate failure, 20 measurement error, 30 input or environment error). If delivery fails, import the local ZIP on the Results page. Manual imports do not change expired task status. Hosts without an agent can continue to run standalone tests and import their results.
+
+### HTTP contract
+
+Under `/api/inferrun`, use a user JWT for `POST runners` (name), `GET dispatch`, `POST tasks` (runnerId, plan), `DELETE tasks/:id` (queued only) and `DELETE runners/:id`. A separate opaque runner bearer token only authorizes these agent calls:
+
+- `POST agent/poll` accepts a JSON object with a plans array. It both announces availability and claims work. The response has a nullable task containing id, plan and lease.
+- `POST agent/:id/heartbeat` renews the active lease. `POST agent/:id/fail` records execution failure without evidence.
+- `POST agent/:id/result` takes the native ZIP as the multipart file field. Repeating the same payload for the same task returns the existing receipt.
+
+All three task-specific calls require the X-Run-Lease header. Keep bearer tokens and leases out of logs. Plan names and execution host identifiers should be non-sensitive aliases. The platform verifies archive consistency but cannot attest how the remote host executed the plan.

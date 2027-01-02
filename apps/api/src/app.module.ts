@@ -40,6 +40,12 @@ import { UsersModule } from "./modules/users/users.module.js";
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>) => ({
         pinoHttp: {
+          redact: [
+            "req.headers.authorization",
+            "req.headers.cookie",
+            "req.headers['x-run-lease']",
+            "res.headers['set-cookie']",
+          ],
           level: config.get("LOG_LEVEL", { infer: true }),
           // Correlate with the RequestId middleware
           genReqId: (req) => (req as { id?: string }).id ?? "",

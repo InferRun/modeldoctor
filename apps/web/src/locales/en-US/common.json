@@ -131,5 +131,29 @@
     "doneplanned": "Done / planned",
     "result": "Result",
     "inputandoutputshow": "Input and output show planned tokens. — indicates missing or insufficient data."
+  },
+  "dispatch": {
+    "title": "Task dispatch",
+    "hint": "Only plans advertised by the runner can be queued. Revocation stops claims and uploads. Manage live containers on the runner.",
+    "name": "Runner name (letters, digits, underscore or hyphen)",
+    "register": "Register runner",
+    "once": "Select and copy this one-time token to INFERRUN_RUNNER_TOKEN on the runner. Keep it out of source control.",
+    "saved": "Saved, dismiss token",
+    "revoke": "Revoke",
+    "keep": "Keep",
+    "confirm": "Confirm revocation and cancel tasks",
+    "online": "Online",
+    "offline": "Offline",
+    "select": "Select an online runner and plan",
+    "queue": "Queue task",
+    "cancel": "Cancel queued task",
+    "queued": "Queued",
+    "failed": "Failed",
+    "running": "Running",
+    "completed": "Archived",
+    "expired": "Lease expired",
+    "cancelled": "Cancelled",
+    "view": "View result",
+    "error": "Request failed. Check the runner and plan, then refresh."
   }
 }
