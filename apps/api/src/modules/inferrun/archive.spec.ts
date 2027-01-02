@@ -118,6 +118,104 @@ it("imports via multipart, enforces JWT ownership and returns a ZIP attachment",
     });
     await api.get(path).expect(401);
     const bytes = Buffer.from(zipSync(fixture()));
+    const base = "/api/inferrun";
+    const owner = bearer(id);
+    const runner = await api
+      .post(base + "/runners")
+      .set("Authorization", owner)
+      .send({ name: "lab" })
+      .expect(201);
+    const runnerId = runner.body.id;
+    const token = "Bearer " + runner.body.token;
+    const poll = () =>
+      api
+        .post(base + "/agent/poll")
+        .set("Authorization", token)
+        .send({ plans: ["demo"] });
+    const queue = () =>
+      api
+        .post(base + "/tasks")
+        .set("Authorization", owner)
+        .send({ runnerId, plan: "demo" })
+        .expect(201);
+    await api
+      .post(base + "/agent/poll")
+      .send({ plans: ["demo"] })
+      .expect(401);
+    await poll().expect(201);
+    await api
+      .post(base + "/tasks")
+      .set("Authorization", bearer(randomUUID()))
+      .send({ runnerId, plan: "demo" })
+      .expect(404);
+    await api
+      .post(base + "/tasks")
+      .set("Authorization", owner)
+      .send({ runnerId, plan: "unlisted" })
+      .expect(409);
+    const firstJob = await queue();
+    const queued = await queue();
+    const pulls = await Promise.all([poll().expect(201), poll().expect(201)]);
+    const claims = pulls.map((p) => p.body.task).filter(Boolean);
+    expect(claims).toHaveLength(1);
+    const claim = claims[0];
+    expect(claim.id).toEqual(firstJob.body.id);
+    const agent = base + "/agent/" + claim.id;
+    const headers = { Authorization: token, "x-run-lease": claim.lease };
+    await api
+      .post(agent + "/heartbeat")
+      .set({ ...headers, "x-run-lease": randomUUID() })
+      .expect(404);
+    await api
+      .post(agent + "/heartbeat")
+      .set(headers)
+      .expect(201);
+    await api
+      .delete(base + "/tasks/" + claim.id)
+      .set("Authorization", owner)
+      .expect(409);
+    await api
+      .delete(base + "/tasks/" + queued.body.id)
+      .set("Authorization", owner)
+      .expect(200);
+    await api
+      .post(agent + "/result")
+      .set(headers)
+      .attach("file", Buffer.from("invalid"), "result.zip")
+      .expect(400);
+    for (let i = 0; i < 2; i++) {
+      const done = await api
+        .post(agent + "/result")
+        .set(headers)
+        .attach("file", bytes, "result.zip")
+        .expect(201);
+      expect(done.body).toMatchObject({
+        status: "completed",
+        code: 0,
+        sha256: inspectArchive(bytes).sha256,
+      });
+    }
+    expect(await db.inferRunArchive.count({ where: { ownerId: id } })).toBe(1);
+    const expired = await queue();
+    const old = (await poll()).body.task;
+    await db.inferTask.update({ where: { id: expired.body.id }, data: { expiresAt: new Date(0) } });
+    await api
+      .post(base + "/agent/" + old.id + "/result")
+      .set({ Authorization: token, "x-run-lease": old.lease })
+      .attach("file", bytes, "result.zip")
+      .expect(409);
+    expect((await poll()).body.task).toBeNull();
+    const snapshot = await api
+      .get(base + "/dispatch")
+      .set("Authorization", owner)
+      .expect(200);
+    expect(snapshot.body.tasks.map((t: { status: string }) => t.status)).toContain("expired");
+    expect(JSON.stringify(snapshot.body)).not.toContain(old.lease);
+    await api
+      .delete(base + "/runners/" + runnerId)
+      .set("Authorization", owner)
+      .expect(200);
+    await poll().expect(401);
     const res = await api
       .post(path)
       .set("Authorization", bearer(id))
