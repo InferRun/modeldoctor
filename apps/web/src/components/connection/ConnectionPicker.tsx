@@ -29,8 +29,7 @@ export interface ConnectionPickerProps {
   onSelect: (id: string | null) => void;
   /** When true, includes a "— Manual —" entry in the dropdown so the consumer
    * can fall back to manual endpoint editing (used by endpoint diagnostics).
-   * Default false: the consumer requires a saved connection (used by new
-   * benchmark creation flow). */
+   * Default false: the consumer requires a saved connection */
   allowManual?: boolean;
   /**
    * Override the default curl-paste behavior. When provided, the parsed curl
@@ -52,8 +51,7 @@ export interface ConnectionPickerProps {
 /**
  * Shared connection picker chrome — saved-connection dropdown + "New
  * connection" + "Paste cURL" button. Used by `EndpointPicker` (endpoint
- * diagnostics) and creation flows that need a saved connection (e.g.
- * new benchmark creation).
+ * diagnostics) and creation flows that need a saved connection.
  *
  * Curl-paste behavior is configurable: pass `onCurlParsed` to handle the
  * parsed curl yourself (e.g. to fill manual endpoint fields), or omit it to

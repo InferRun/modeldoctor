@@ -12,11 +12,4 @@ describe("ErrorCodes", () => {
     expect(ErrorCodes.TOO_MANY_REQUESTS).toBe("TOO_MANY_REQUESTS");
     expect(ErrorCodes.INTERNAL_SERVER_ERROR).toBe("INTERNAL_SERVER_ERROR");
   });
-
-  it("includes the Phase 3 benchmark codes", () => {
-    expect(ErrorCodes.BENCHMARK_DATASET_UNSUPPORTED).toBe("BENCHMARK_DATASET_UNSUPPORTED");
-    expect(ErrorCodes.BENCHMARK_NAME_IN_USE).toBe("BENCHMARK_NAME_IN_USE");
-    expect(ErrorCodes.BENCHMARK_ALREADY_TERMINAL).toBe("BENCHMARK_ALREADY_TERMINAL");
-    expect(ErrorCodes.BENCHMARK_NOT_TERMINAL).toBe("BENCHMARK_NOT_TERMINAL");
-  });
 });

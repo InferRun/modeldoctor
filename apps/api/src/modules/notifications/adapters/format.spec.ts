@@ -92,7 +92,7 @@ describe("formatText — per-eventType shapes", () => {
     expect(out).toBe("[ModelDoctor] diagnostics.failed run_abc status=failed");
   });
 
-  it("unknown eventType uses the benchmark-style fallback", () => {
+  it("unknown eventType uses the diagnostics fallback", () => {
     const out = formatText({
       eventType: "diagnostics.failed",
       payload: { name: "endpoint-health", status: "failed" },

@@ -6,9 +6,7 @@ interface SidebarStore {
   collapsedGroups: Record<string, boolean>;
   /** Whole-sidebar rail mode: show icon-only column instead of full sidebar. */
   railCollapsed: boolean;
-  /** Transient override — detail pages set this so the parent list item stays
-   *  highlighted while viewing a record whose URL (/benchmarks/:id) doesn't
-   *  match the list URL (/benchmarks/gateway etc.). Not persisted. */
+  /** Transient override — detail pages set this so the parent list item stays highlighted. */
   activePath: string | null;
   toggleGroup: (id: string) => void;
   toggleRail: () => void;

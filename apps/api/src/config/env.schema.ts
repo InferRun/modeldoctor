@@ -14,9 +14,7 @@ const envBoolean = z
 
 // Schema is uniformly required across all envs since #223. Test isolation
 // lives at the loading layer (apps/api/.env.test, loaded by AppConfigModule
-// when NODE_ENV=test) — matches NestJS sample / Spring Boot profile / Rails
-// environments convention. Truly optional fields (BENCHMARK_PROCESSOR,
-// KUBECONFIG, MCP_*, APP_BASE_URL, prometheus fetcher knobs) stay .optional().
+// when NODE_ENV=test) — matches NestJS sample / Spring Boot profile / Rails environments.
 export const EnvSchema = z.object({
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
   PORT: z.coerce.number().int().positive().default(3001),

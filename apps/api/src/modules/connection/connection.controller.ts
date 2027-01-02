@@ -100,7 +100,7 @@ export class ConnectionController {
     return this.service.update(user.sub, id, body);
   }
 
-  @ApiOperation({ summary: "Delete a connection (cascades to its benchmarks and subscribers)" })
+  @ApiOperation({ summary: "Delete a connection (cascades to its subscribers)" })
   @Delete(":id")
   @HttpCode(HttpStatus.NO_CONTENT)
   async remove(@CurrentUser() user: JwtPayload, @Param("id") id: string): Promise<void> {

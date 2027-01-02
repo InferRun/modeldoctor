@@ -39,7 +39,6 @@ e2e/
 │   └── form.ts                 clickSave(scope) — waits for enabled
 ├── auth/                       register / login / logout flows
 ├── connections/                ConnectionDialog CRUD via UI
-├── benchmarks/                 BenchmarkCreatePage + TemplateForm flows
 ├── playground/                 per-mode mount smokes (chat/image/audio/…)
 └── diagnostics/                /diagnostics + /debug page smokes
 ```
@@ -84,9 +83,5 @@ pnpm test:e2e:browser e2e/auth/auth.spec.ts
 ## What the test env can NOT test
 
 - **Real LLM responses** — connections use a placeholder API key.
-- **Successful benchmark runs** — the `subprocess` runner needs vegeta /
-  guidellm / genai-perf binaries, not installed in test env. Smokes
-  verify the api accepts the request body and let the runner-spawn 5xx
-  through.
 - **External webhooks / k8s** — same story; specs that hit those paths
   belong as opt-in integration tests with the real infra, not here.
