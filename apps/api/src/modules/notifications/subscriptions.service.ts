@@ -2,13 +2,10 @@ import { Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../../database/prisma.service.js";
 
 export type EventType =
-  | "benchmark.completed"
-  | "benchmark.failed"
   | "diagnostics.failed"
   | "alert.explained"
   | "automation.passed"
-  | "automation.failed"
-  | "automation.regressed";
+  | "automation.failed";
 
 export interface CreateSubscriptionInput {
   channelId: string;

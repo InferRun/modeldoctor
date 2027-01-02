@@ -9,35 +9,6 @@
 # 在那边都是不存在的路径。因此现场要用到的东西一律复制进 --out,现场文档里的命令
 # 也一律相对交付目录书写(./load-and-push.sh、./modeldoctor-<版本>.tgz)。
 #
-# 依赖镜像(Postgres / MinIO / mc / helm-test 用的 curl)不在 images.txt 里写死具体
-# tag —— chart 的 values.yaml(database.postgres.image / storage.minio.image /
-# storage.minio.mcImage / test.image)才是这些版本的唯一权威来源。本脚本用
-# `helm template --show-only <component 模板>` 精确渲染出每个依赖组件自己的
-# Pod/StatefulSet/Job 模板,从渲染结果里摘取 image 字段,而不是对 values.yaml
-# 做字符串抓取或 yq 路径查询:这样即便某个字段的取值逻辑将来从字面量换成 helper
-# 函数/coalesce 表达式发生改动,脚本拿到的都还是"chart 实际会渲染出哪个镜像"这个
-# 唯一事实。若 chart 模板结构变化导致解析不出 image 字段,脚本会直接报错退出,
-# 不会静默产出一个镜像缺失的坏 tar。
-#
-# 重要: 解析依赖镜像时,本脚本固定在打包机传入的 --values/--set 之后追加
-# `--set database.bundled=true --set storage.bundled=true`,不管操作者用什么
-# values 跑这个脚本。原因有两条:
-#   1. 离线包本来就该带上依赖镜像——目标集群完全可能启用内置 Postgres/MinIO,即使
-#      打包机本地用来验证配置的 values 文件是"外接数据库/外接存储"那一份(比如
-#      values-external.yaml)。
-#   2. 更根本的是:database.bundled=false / storage.bundled=false 时,chart 的
-#      _helpers.tpl 会在缺 database.external.url/storage.external.endpoint 等
-#      字段时主动 `fail`——而 `helm template --show-only <任意模板>` 依然会先
-#      渲染整个 chart 求值再过滤输出,任何模板的 `fail` 都会让整条命令以非零退出码
-#      中止,报错信息还完全跟目标依赖镜像无关。用一份"外接 DB + 外接存储"的真实
-#      values 文件跑 `--tier core` 会直接触发这个问题,而不是本脚本要处理的边界情况。
-#      固定 pin 住 bundled=true 让依赖解析这条只读渲染路径永远走"内置依赖"分支,
-#      绕开这些 fail——不影响 `helm package` 打包出的 chart tgz 本身(那是整份
-#      chart 原样打包,不带任何 --set)。
-# 这个 pin 只覆盖 database.bundled / storage.bundled 这两个字段本身,不会吃掉用户
-# 用 --values/--set 传的其它任何覆盖(比如下面反漂移自检用的
-# --set storage.minio.image=...)。
-set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CHART_DIR="$(cd "${SCRIPT_DIR}/../charts/modeldoctor" && pwd)"
@@ -45,7 +16,6 @@ IMAGES_FILE="${SCRIPT_DIR}/images.txt"
 
 TIER="core"
 APP_TAG=""
-RUNNER_TAG=""
 OUT="./dist/offline"
 PLATFORM="linux/amd64"
 DRY_RUN=0
@@ -55,8 +25,6 @@ HELM_SET_ARGS=()
 # 依赖镜像解析结果,默认空——只有 images.txt 里出现对应占位符时才会被填充,
 # `set -u` 下必须先有默认值,否则未用到的占位符替换会在展开阶段就报 unbound variable。
 POSTGRES_IMAGE=""
-MINIO_IMAGE=""
-MC_IMAGE=""
 CURL_IMAGE=""
 
 usage() {
@@ -69,7 +37,6 @@ chart tgz + values 示例一起放进输出目录,生成 manifest.txt 与 checks
 选项:
   --tier <core|full>     默认 core。full 是 core 的超集(全量交付包),不是增量。
   --app-tag <tag>        必填(清单里 __APP_TAG__ 的替换值,应用镜像 tag)
-  --runner-tag <tag>     必填(清单里 __RUNNER_TAG__ 的替换值,压测 runner 镜像 tag)
   --out <dir>            输出目录,默认 ./dist/offline
   --platform <platform>  docker pull --platform,默认 linux/amd64
                          (客户仓库不支持多架构 manifest list 时,这个默认值已经
@@ -78,15 +45,15 @@ chart tgz + values 示例一起放进输出目录,生成 manifest.txt 与 checks
   --chart-dir <dir>      覆盖默认 chart 目录,默认 deploy/charts/modeldoctor
   --values <file>        透传给内部 `helm template -f <file>`,可重复;可以传打包机
                          用来验证配置的场景 values(如 values-external.yaml)——依赖
-                         镜像解析固定按 database.bundled=true / storage.bundled=true
+                         镜像解析固定按 database.bundled=true
                          处理,会忽略该文件里这两个字段的值(原因见 README),也可以
                          用来做反漂移自检(改别的字段,确认解析结果联动)
   --set <key=val>        透传给内部 `helm template --set <key=val>`,可重复,用途同上
-                         (对 database.bundled/storage.bundled 同样不生效)
+                         (对 database.bundled 同样不生效)
   --dry-run              只打印将要拉取/生成的内容,不执行 docker/helm 任何有副作用的操作
   -h, --help             显示此帮助
 
-前置条件: docker(需已 `docker login` 私有仓库拉取应用/runner 镜像)、helm。
+前置条件: docker(需已 `docker login` 私有仓库拉取应用 镜像)、helm。
 USAGE
 }
 
@@ -98,9 +65,6 @@ while [[ $# -gt 0 ]]; do
     --app-tag)
       [[ $# -ge 2 ]] || { echo "错误: --app-tag 需要一个值" >&2; usage; exit 1; }
       APP_TAG="$2"; shift 2 ;;
-    --runner-tag)
-      [[ $# -ge 2 ]] || { echo "错误: --runner-tag 需要一个值" >&2; usage; exit 1; }
-      RUNNER_TAG="$2"; shift 2 ;;
     --out)
       [[ $# -ge 2 ]] || { echo "错误: --out 需要一个值" >&2; usage; exit 1; }
       OUT="$2"; shift 2 ;;
@@ -157,37 +121,26 @@ done < "$IMAGES_FILE"
 [[ ${#FILTERED_IMAGES[@]} -gt 0 ]] || { echo "错误: tier=${TIER} 在 ${IMAGES_FILE} 里没有匹配到任何镜像" >&2; exit 1; }
 
 # ---- 2. 探测清单实际用到哪些占位符,按需解析(测试用最小清单可以跳过 helm) ----
-NEED_APP_TAG=0; NEED_RUNNER_TAG=0
-NEED_POSTGRES=0; NEED_MINIO=0; NEED_MC=0; NEED_CURL=0
+NEED_APP_TAG=0
+NEED_POSTGRES=0; NEED_CURL=0
 for image_ref in "${FILTERED_IMAGES[@]}"; do
   case "$image_ref" in *__APP_TAG__*) NEED_APP_TAG=1 ;; esac
-  case "$image_ref" in *__RUNNER_TAG__*) NEED_RUNNER_TAG=1 ;; esac
   case "$image_ref" in *__POSTGRES_IMAGE__*) NEED_POSTGRES=1 ;; esac
-  case "$image_ref" in *__MINIO_IMAGE__*) NEED_MINIO=1 ;; esac
-  case "$image_ref" in *__MC_IMAGE__*) NEED_MC=1 ;; esac
   case "$image_ref" in *__CURL_IMAGE__*) NEED_CURL=1 ;; esac
 done
 
 if [[ "$NEED_APP_TAG" -eq 1 && -z "$APP_TAG" ]]; then
   echo "错误: 清单包含 __APP_TAG__ 占位符,必须提供 --app-tag" >&2; exit 1
 fi
-if [[ "$NEED_RUNNER_TAG" -eq 1 && -z "$RUNNER_TAG" ]]; then
-  echo "错误: 清单包含 __RUNNER_TAG__ 占位符,必须提供 --runner-tag" >&2; exit 1
-fi
 
 # 从 chart 渲染结果里精确摘取某个依赖组件的 image 字段。
 # $1 = 相对 chart 根的模板路径($2 = 报错信息里用的人类可读标签)。
-# 注意: database.bundled=true / storage.bundled=true 这两个 --set 固定放在用户
-# 传入的 --values/--set 之后——helm 后面的 --set/-f 覆盖前面的,这样不管操作者的
-# values 文件把 bundled 设成什么,依赖镜像解析永远走"内置依赖"分支(见文件头注释),
-# 同时不影响用户对其它字段(如 storage.minio.image)的覆盖。
 resolve_component_image() {
   local tpl="$1" label="$2" rendered image
   if ! rendered="$(helm template modeldoctor-offline "$CHART_DIR" \
       "${HELM_VALUES_ARGS[@]+"${HELM_VALUES_ARGS[@]}"}" \
       "${HELM_SET_ARGS[@]+"${HELM_SET_ARGS[@]}"}" \
       --set database.bundled=true \
-      --set storage.bundled=true \
       --show-only "$tpl" 2>&1)"; then
     echo "错误: helm template 渲染 ${label}(${tpl})失败,输出:" >&2
     printf '%s\n' "$rendered" >&2
@@ -206,14 +159,6 @@ if [[ "$NEED_POSTGRES" -eq 1 ]]; then
   echo "==> 从 chart 解析 postgres 依赖镜像(templates/deps/postgres/statefulset.yaml)"
   POSTGRES_IMAGE="$(resolve_component_image "templates/deps/postgres/statefulset.yaml" "postgres")"
 fi
-if [[ "$NEED_MINIO" -eq 1 ]]; then
-  echo "==> 从 chart 解析 minio 依赖镜像(templates/deps/minio/statefulset.yaml)"
-  MINIO_IMAGE="$(resolve_component_image "templates/deps/minio/statefulset.yaml" "minio")"
-fi
-if [[ "$NEED_MC" -eq 1 ]]; then
-  echo "==> 从 chart 解析 minio mc 依赖镜像(templates/jobs/bucket-init.yaml)"
-  MC_IMAGE="$(resolve_component_image "templates/jobs/bucket-init.yaml" "minio mc")"
-fi
 if [[ "$NEED_CURL" -eq 1 ]]; then
   echo "==> 从 chart 解析 helm-test curl 镜像(templates/tests/test-health.yaml)"
   CURL_IMAGE="$(resolve_component_image "templates/tests/test-health.yaml" "helm-test curl")"
@@ -223,10 +168,7 @@ fi
 RESOLVED_IMAGES=()
 for image_ref in "${FILTERED_IMAGES[@]}"; do
   image_ref="${image_ref//__APP_TAG__/$APP_TAG}"
-  image_ref="${image_ref//__RUNNER_TAG__/$RUNNER_TAG}"
   image_ref="${image_ref//__POSTGRES_IMAGE__/$POSTGRES_IMAGE}"
-  image_ref="${image_ref//__MINIO_IMAGE__/$MINIO_IMAGE}"
-  image_ref="${image_ref//__MC_IMAGE__/$MC_IMAGE}"
   image_ref="${image_ref//__CURL_IMAGE__/$CURL_IMAGE}"
   RESOLVED_IMAGES+=("$image_ref")
 done

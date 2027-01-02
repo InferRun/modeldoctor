@@ -138,7 +138,6 @@ describe("SourceSyncService.reconcile", () => {
         model: "qwen",
         category: "chat",
         serverKind: "vllm",
-        tokenizerHfId: "Qwen/Qwen3-8B",
         apiKey: "k",
       }),
     );
@@ -395,7 +394,6 @@ describe("SourceSyncService.reconcile", () => {
         trigger: "manual",
         triggerKey: `manual:${Date.now()}`,
         status: "running",
-        benchmarkId: "bench-1",
       },
     });
 
@@ -403,7 +401,7 @@ describe("SourceSyncService.reconcile", () => {
     expect((await s.reconcile(sourceId)).removed).toBe(1);
 
     // The cancellation went through the listener (which is the only path that
-    // also cancels the child Benchmark / EvaluationRun), with the reason.
+    // also cancels the child EvaluationRun), with the reason.
     expect(cancelRuns).toHaveBeenCalledWith(dm.id, "model removed from GPUStack");
     const after = await prisma.automationRun.findUniqueOrThrow({ where: { id: run.id } });
     expect(after.status).toBe("cancelled");

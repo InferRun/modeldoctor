@@ -19,7 +19,7 @@ describe("sendWebhook", () => {
   it("POSTs full DeliveryPayload as JSON", async () => {
     fetchMock.mockResolvedValueOnce(new Response("", { status: 200 }));
     await sendWebhook("https://example.test/hook", {
-      eventType: "benchmark.failed",
+      eventType: "automation.failed",
       payload: { name: "bench-x", reason: "timeout" },
     });
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
@@ -27,7 +27,7 @@ describe("sendWebhook", () => {
       eventType: string;
       payload: { reason: string };
     };
-    expect(parsed.eventType).toBe("benchmark.failed");
+    expect(parsed.eventType).toBe("automation.failed");
     expect(parsed.payload.reason).toBe("timeout");
   });
 

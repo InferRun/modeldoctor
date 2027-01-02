@@ -1,7 +1,6 @@
 import { Module } from "@nestjs/common";
 import { DatabaseModule } from "../../database/database.module.js";
 import { AlertsModule } from "../alerts/alerts.module.js";
-import { BenchmarkModule } from "../benchmark/benchmark.module.js";
 import { ConnectionModule } from "../connection/connection.module.js";
 import { DiagnosticsModule } from "../diagnostics/diagnostics.module.js";
 import { NotificationsModule } from "../notifications/notifications.module.js";
@@ -16,7 +15,6 @@ import { McpService } from "./mcp.service.js";
   imports: [
     DatabaseModule,
     ConnectionModule,
-    BenchmarkModule,
     DiagnosticsModule,
     NotificationsModule,
     AlertsModule,

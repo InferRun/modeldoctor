@@ -37,14 +37,7 @@ import {
 } from "./queries";
 import { type ChannelForm, channelFormCreateSchema, channelFormEditSchema } from "./schemas";
 
-const EVENTS = [
-  "benchmark.completed",
-  "benchmark.failed",
-  "diagnostics.failed",
-  "automation.passed",
-  "automation.failed",
-  "automation.regressed",
-] as const;
+const EVENTS = ["diagnostics.failed", "automation.passed", "automation.failed"] as const;
 type EventType = (typeof EVENTS)[number];
 
 interface Props {
@@ -331,9 +324,9 @@ export function ChannelSheet({ open, onOpenChange, channel }: Props): JSX.Elemen
                     {t("channel.form.webhookPayloadHint")}
                   </div>
                   <pre className="overflow-x-auto rounded bg-background/60 p-2 font-mono text-[11px] leading-relaxed">{`{
-  "eventType": "benchmark.completed",
+  "eventType": "diagnostics.failed",
   "payload": {
-    "benchmarkId": "ckxxx...",
+    "diagnosticsRunId": "ckxxx...",
     "name": "...",
     "status": "completed",
     "scenario": "inference",

@@ -46,10 +46,10 @@ describe("SubscriptionsService", () => {
   it("create persists eventType + optional filter.connectionId", async () => {
     const out = await svc.create(userId, {
       channelId,
-      eventType: "benchmark.failed",
+      eventType: "automation.failed",
       connectionId: "conn-x",
     });
-    expect(out.eventType).toBe("benchmark.failed");
+    expect(out.eventType).toBe("automation.failed");
     expect(out.connectionId).toBe("conn-x");
     expect(out.channelName).toBe("test");
 
@@ -79,18 +79,18 @@ describe("SubscriptionsService", () => {
       data: { userId: other.id, type: "slack", name: "x", config: { url: "v1:y:y:y" } },
     });
     await expect(
-      svc.create(userId, { channelId: otherCh.id, eventType: "benchmark.completed" }),
+      svc.create(userId, { channelId: otherCh.id, eventType: "automation.passed" }),
     ).rejects.toThrow(/not found/i);
     await prisma.notificationChannel.delete({ where: { id: otherCh.id } });
     await prisma.user.delete({ where: { id: other.id } });
   });
 
   it("list returns subscriptions joined to channel name, scoped to user", async () => {
-    await svc.create(userId, { channelId, eventType: "benchmark.completed" });
+    await svc.create(userId, { channelId, eventType: "automation.passed" });
     const rows = await svc.list(userId);
     expect(rows).toHaveLength(1);
     expect(rows[0].channelName).toBe("test");
-    expect(rows[0].eventType).toBe("benchmark.completed");
+    expect(rows[0].eventType).toBe("automation.passed");
   });
 
   it("delete removes subscription; rejects for other-user", async () => {

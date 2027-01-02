@@ -1,7 +1,7 @@
 // apps/api/src/modules/playground-agent/agent-judge.service.ts
 import { type AgentVerdict, AgentVerdictSchema, type ChatMessage } from "@modeldoctor/contracts";
 import { Injectable, Logger } from "@nestjs/common";
-import { chatCompletion } from "../insights/llm-client.js";
+import { chatCompletion } from "../llm-judge/llm-client.js";
 import { LlmJudgeService } from "../llm-judge/llm-judge.service.js";
 
 export interface AgentJudgeInput {

@@ -2,7 +2,6 @@ import {
   AUTOMATION_STEPS,
   type AutomationSchedule,
   type AutomationStep,
-  DEFAULT_REGRESSION_THRESHOLDS,
   type DiscoveredModelPublic,
 } from "@modeldoctor/contracts";
 import { useEffect, useState } from "react";
@@ -22,7 +21,6 @@ import {
 } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
-import { useTemplates } from "@/features/benchmark-templates/queries";
 import { useEvaluations } from "@/features/quality-gate/queries";
 import { useUpdateDiscoveredModel } from "./queries";
 
@@ -37,15 +35,12 @@ export function AutomationSheet({ open, onOpenChange, model }: Props) {
   const { t: tCommon } = useTranslation("common");
   const update = useUpdateDiscoveredModel(model.id);
   const evaluations = useEvaluations();
-  const templates = useTemplates();
 
   const [enabled, setEnabled] = useState(model.automationEnabled);
   const [steps, setSteps] = useState<AutomationStep[]>(model.steps);
   const [evaluationId, setEvaluationId] = useState(model.evaluationId ?? "");
   const [passRateMin, setPassRateMin] = useState(model.gateConfig?.passRateMin ?? 0.9);
-  const [templateId, setTemplateId] = useState(model.benchmarkTemplateId ?? "");
   const [schedule, setSchedule] = useState<AutomationSchedule>(model.schedule);
-  const [th, setTh] = useState(model.regressionThresholds ?? DEFAULT_REGRESSION_THRESHOLDS);
 
   useEffect(() => {
     if (!open) return;
@@ -53,9 +48,7 @@ export function AutomationSheet({ open, onOpenChange, model }: Props) {
     setSteps(model.steps);
     setEvaluationId(model.evaluationId ?? "");
     setPassRateMin(model.gateConfig?.passRateMin ?? 0.9);
-    setTemplateId(model.benchmarkTemplateId ?? "");
     setSchedule(model.schedule);
-    setTh(model.regressionThresholds ?? DEFAULT_REGRESSION_THRESHOLDS);
   }, [open, model]);
 
   function toggleStep(s: AutomationStep, on: boolean) {
@@ -73,9 +66,7 @@ export function AutomationSheet({ open, onOpenChange, model }: Props) {
         steps,
         evaluationId: evaluationId || null,
         gateConfig: steps.includes("quality_gate") ? { passRateMin } : null,
-        benchmarkTemplateId: templateId || null,
         schedule,
-        regressionThresholds: th,
       });
       toast.success(t("automation.saved"));
       onOpenChange(false);
@@ -83,8 +74,6 @@ export function AutomationSheet({ open, onOpenChange, model }: Props) {
       toast.error((e as Error).message || tCommon("errors.unknown"));
     }
   }
-
-  const templateList = templates.data?.pages.flatMap((p) => p.items) ?? [];
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -140,70 +129,19 @@ export function AutomationSheet({ open, onOpenChange, model }: Props) {
                 />
               </FormSection>
             )}
-            {steps.includes("benchmark") && (
-              <FormSection title={t("automation.template")}>
-                <Select value={templateId} onValueChange={setTemplateId}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {templateList.map((tpl) => (
-                      <SelectItem key={tpl.id} value={tpl.id}>
-                        {tpl.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Label>{t("automation.schedule")}</Label>
-                <Select
-                  value={schedule}
-                  onValueChange={(v) => setSchedule(v as AutomationSchedule)}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(["off", "daily", "weekly"] as const).map((s) => (
-                      <SelectItem key={s} value={s}>
-                        {t(`automation.scheduleOptions.${s}`)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Label>{t("automation.thresholds")}</Label>
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                  <div>
-                    <Label className="text-xs">{t("automation.tpsDrop")}</Label>
-                    <Input
-                      type="number"
-                      min={0}
-                      value={th.outputTokensPerSecDropPct}
-                      onChange={(e) =>
-                        setTh({ ...th, outputTokensPerSecDropPct: Number(e.target.value) })
-                      }
-                    />
-                  </div>
-                  <div>
-                    <Label className="text-xs">{t("automation.ttftRise")}</Label>
-                    <Input
-                      type="number"
-                      min={0}
-                      value={th.ttftP95RisePct}
-                      onChange={(e) => setTh({ ...th, ttftP95RisePct: Number(e.target.value) })}
-                    />
-                  </div>
-                  <div>
-                    <Label className="text-xs">{t("automation.itlRise")}</Label>
-                    <Input
-                      type="number"
-                      min={0}
-                      value={th.itlP95RisePct}
-                      onChange={(e) => setTh({ ...th, itlP95RisePct: Number(e.target.value) })}
-                    />
-                  </div>
-                </div>
-              </FormSection>
-            )}
+            <Label>{t("automation.schedule")}</Label>
+            <Select value={schedule} onValueChange={(v) => setSchedule(v as AutomationSchedule)}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {(["off", "daily", "weekly"] as const).map((s) => (
+                  <SelectItem key={s} value={s}>
+                    {t(`automation.scheduleOptions.${s}`)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <SheetFooter className="pt-6">
             <FormActions

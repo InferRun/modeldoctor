@@ -20,7 +20,7 @@ import {
 import { PrismaService } from "../../../database/prisma.service.js";
 import { ConnectionService } from "../../connection/connection.service.js";
 import { AutomationRunnerService } from "../automation/automation-runner.service.js";
-import { nextScheduleAt } from "../automation/regression.js";
+import { nextScheduleAt } from "../automation/schedule.js";
 import { GpustackClientFactory } from "../gpustack/gpustack-client.js";
 import { PlatformSourcesService } from "../sources/platform-sources.service.js";
 import { diffSnapshots } from "../sync/fingerprint.js";
@@ -41,7 +41,6 @@ export function toRunPublic(r: AutomationRun): AutomationRunPublic {
     verdict: (r.verdict as AutomationRunPublic["verdict"]) ?? null,
     diagnosticsRunId: r.diagnosticsRunId,
     evaluationRunId: r.evaluationRunId,
-    benchmarkId: r.benchmarkId,
     summary: (r.summary as AutomationSummary | null) ?? null,
     startedAt: r.startedAt?.toISOString() ?? null,
     finishedAt: r.finishedAt?.toISOString() ?? null,
@@ -94,12 +93,8 @@ export class DiscoveredModelsService {
       steps: m.steps as AutomationStep[],
       evaluationId: m.evaluationId,
       gateConfig: (m.gateConfig as DiscoveredModelPublic["gateConfig"]) ?? null,
-      benchmarkTemplateId: m.benchmarkTemplateId,
       schedule: m.schedule as DiscoveredModelPublic["schedule"],
       nextScheduledAt: m.nextScheduledAt?.toISOString() ?? null,
-      baselineId: m.baselineId,
-      regressionThresholds:
-        (m.regressionThresholds as DiscoveredModelPublic["regressionThresholds"]) ?? null,
       lastRun: m.runs[0] ? toRunPublic(m.runs[0]) : null,
     };
   }
@@ -153,23 +148,6 @@ export class DiscoveredModelsService {
     if (patch.steps) data.steps = patch.steps;
     if (patch.evaluationId !== undefined) data.evaluationId = patch.evaluationId;
     if (patch.gateConfig !== undefined) data.gateConfig = patch.gateConfig ?? Prisma.DbNull;
-    if (patch.benchmarkTemplateId !== undefined)
-      data.benchmarkTemplateId = patch.benchmarkTemplateId;
-    if (patch.baselineId !== undefined) {
-      // Ownership check: without it a user can point their model at another
-      // user's baseline and read that user's summaryMetrics back out of the
-      // run summary, the timeline UI and the automation.* webhook payload.
-      if (patch.baselineId !== null) {
-        const owned = await this.prisma.baseline.findFirst({
-          where: { id: patch.baselineId, userId },
-          select: { id: true },
-        });
-        if (!owned) throw new NotFoundException(`Baseline ${patch.baselineId} not found`);
-      }
-      data.baselineId = patch.baselineId;
-    }
-    if (patch.regressionThresholds !== undefined)
-      data.regressionThresholds = patch.regressionThresholds ?? Prisma.DbNull;
     if (patch.schedule !== undefined) {
       data.schedule = patch.schedule;
       data.nextScheduledAt = nextScheduleAt(patch.schedule, new Date());
@@ -178,10 +156,6 @@ export class DiscoveredModelsService {
     const merged = {
       steps: patch.steps ?? (cur.steps as AutomationStep[]),
       evaluationId: patch.evaluationId !== undefined ? patch.evaluationId : cur.evaluationId,
-      benchmarkTemplateId:
-        patch.benchmarkTemplateId !== undefined
-          ? patch.benchmarkTemplateId
-          : cur.benchmarkTemplateId,
       gateConfig: patch.gateConfig !== undefined ? patch.gateConfig : cur.gateConfig,
       status: (data.status as string | undefined) ?? cur.status,
       routeName: (data.routeName as string | undefined) ?? cur.routeName,
@@ -202,11 +176,6 @@ export class DiscoveredModelsService {
       }
       if (merged.steps.includes("quality_gate") && !merged.evaluationId) {
         throw new BadRequestException("evaluationId is required when quality_gate step is enabled");
-      }
-      if (merged.steps.includes("benchmark") && !merged.benchmarkTemplateId) {
-        throw new BadRequestException(
-          "benchmarkTemplateId is required when benchmark step is enabled",
-        );
       }
       if (merged.steps.includes("quality_gate") && !merged.gateConfig)
         data.gateConfig = { ...DEFAULT_GATE_CONFIG };

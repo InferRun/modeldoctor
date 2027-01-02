@@ -15,8 +15,8 @@ export function registerListConnections(server: McpServer, deps: McpToolDeps): v
       description:
         "List the user's saved inference-endpoint connections (id, name, baseUrl, " +
         "model, category, tags, serverKind, prometheusDatasource). The apiKey is NEVER " +
-        "returned — only a 4-char preview. Use the id with run_diagnostics or " +
-        "list_benchmarks to look up dependent records.",
+        "returned — only a 4-char preview. Use the id with run_diagnostics " +
+        "to check the endpoint.",
     },
     async () => {
       const list = await deps.connections.list(deps.userId);

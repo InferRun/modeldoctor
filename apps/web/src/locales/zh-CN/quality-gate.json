@@ -1,4 +1,5 @@
 {
+  "dateFilter": { "createdAfter": "起", "createdBefore": "止", "clearRange": "清除时间范围" },
   "nav": {
     "title": "质量门"
   },

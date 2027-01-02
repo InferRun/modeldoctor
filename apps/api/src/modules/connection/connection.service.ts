@@ -37,7 +37,6 @@ import { safeFetch } from "./discovery/safe-fetch.js";
  * use the `CONNECTION_INCLUDES` const below to keep them in lockstep.
  */
 type ConnectionRow = PrismaConnection & {
-  evaluationProfile: { id: string; slug: string; name: string; nameKey: string | null } | null;
   prometheusDatasource: PrismaPrometheusDatasource | null;
 };
 
@@ -47,7 +46,6 @@ type ConnectionRow = PrismaConnection & {
  * `ConnectionRow` payload type and the actual Prisma query stay in lockstep.
  */
 const CONNECTION_INCLUDES = {
-  evaluationProfile: true,
   prometheusDatasource: true,
 } as const satisfies Prisma.ConnectionInclude;
 
@@ -60,7 +58,6 @@ export interface DecryptedConnection {
   customHeaders: string;
   queryParams: string;
   category: ModalityCategory | null;
-  tokenizerHfId: string | null;
   /**
    * Bound Prometheus datasource (admin-managed entity from #199), with the
    * bearer token DECRYPTED at api side. Mirrors the `apiKey` plaintext shape
@@ -110,10 +107,6 @@ export class ConnectionService {
         tags: input.tags,
         prometheusDatasourceId,
         serverKind: input.serverKind ?? null,
-        tokenizerHfId: input.tokenizerHfId ?? null,
-        ...(input.evaluationProfileId !== undefined
-          ? { evaluationProfileId: input.evaluationProfileId ?? null }
-          : {}),
       },
       include: CONNECTION_INCLUDES,
     });
@@ -179,9 +172,6 @@ export class ConnectionService {
       );
     }
     if (input.serverKind !== undefined) data.serverKind = input.serverKind;
-    if (input.tokenizerHfId !== undefined) data.tokenizerHfId = input.tokenizerHfId;
-    if (input.evaluationProfileId !== undefined)
-      data.evaluationProfileId = input.evaluationProfileId;
     if (input.apiKey !== undefined) {
       data.apiKeyCipher = encrypt(input.apiKey, this.key);
     }
@@ -260,7 +250,7 @@ export class ConnectionService {
 
   /**
    * Owner-only — exposes the decrypted apiKey for UI affordances that need
-   * the plaintext (currently: benchmark detail page Request details panel).
+   * the plaintext.
    * Throws Forbidden / NotFound through `findOwnedRow` for unauthorized or
    * missing ids.
    */
@@ -283,7 +273,7 @@ export class ConnectionService {
   }
 
   /**
-   * INTERNAL — not exposed via HTTP. Used by playground/load-test/e2e/benchmark
+   * INTERNAL — not exposed via HTTP. Used by playground and diagnostics
    * services to obtain decrypted credentials for an upstream call.
    */
   async getOwnedDecrypted(userId: string, id: string): Promise<DecryptedConnection> {
@@ -297,7 +287,6 @@ export class ConnectionService {
       customHeaders: row.customHeaders,
       queryParams: row.queryParams,
       category: row.category as ModalityCategory | null,
-      tokenizerHfId: row.tokenizerHfId,
       // Decrypt the datasource bearer once here so adapters / downstream
       // consumers get plaintext (same shape as `apiKey` above). Returning
       // ciphertext would force every consumer to import the decrypt helper
@@ -402,18 +391,8 @@ export class ConnectionService {
           }
         : null,
       serverKind: row.serverKind as ConnectionPublic["serverKind"],
-      tokenizerHfId: row.tokenizerHfId,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
-      evaluationProfileId: row.evaluationProfileId,
-      evaluationProfile: row.evaluationProfile
-        ? {
-            id: row.evaluationProfile.id,
-            slug: row.evaluationProfile.slug,
-            name: row.evaluationProfile.name,
-            nameKey: row.evaluationProfile.nameKey,
-          }
-        : null,
     };
   }
 

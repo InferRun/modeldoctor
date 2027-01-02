@@ -2,7 +2,7 @@ import { Injectable, Logger } from "@nestjs/common";
 import type { AlertEvent, Prisma } from "@prisma/client";
 import { z } from "zod";
 import { PrismaService } from "../../database/prisma.service.js";
-import { chatCompletion } from "../insights/llm-client.js";
+import { chatCompletion } from "../llm-judge/llm-client.js";
 import { LlmJudgeService } from "../llm-judge/llm-judge.service.js";
 import type { EventType } from "../notifications/subscriptions.service.js";
 import { type PromContext, PrometheusFetcherService } from "./prometheus-fetcher.service.js";
@@ -20,13 +20,13 @@ const explanationResponseSchema = z.object({
 // section). Narrative is returned as plain-text paragraphs (no markdown
 // syntax) since the alert-detail UI renders it with `whitespace-pre-wrap`
 // and we don't carry a markdown parser on the web side yet.
-const SYS_PROMPT_ZH = `你是 LLM 推理服务的资深运维顾问。给定一条 Prometheus 告警 + 该连接的历史 benchmark + 已设基线,你需要:
+const SYS_PROMPT_ZH = `你是 LLM 推理服务的资深运维顾问。给定一条 Prometheus 告警和关联指标,你需要:
 
 1. 用 2-4 段中文**纯文本**解释这次告警的可能根因。段落之间空一行。不要使用 markdown 标记(**、## 、\`code\` 等),也不要写列表或表格 —— 段落叙事即可。**只基于提供的数据推断**,不要编造未提供的数字。
 2. 给出 1-5 条可执行的处置建议(从最紧急到次紧急),每条一句话。
 3. 重新评估严重程度 (critical / warning / info) — Prometheus 标的可能偏严或偏松,你根据上下文判断。
 
-如果给了"告警时段指标"段,优先用其中的真实数据点支撑结论;未提供时只基于 baseline / benchmark 推断,不要编数字。
+如果给了"告警时段指标"段,优先用其中的真实数据点支撑结论;未提供时只基于告警信息分析,不要编数字。
 
 输出 JSON:
 {
@@ -36,8 +36,6 @@ const SYS_PROMPT_ZH = `你是 LLM 推理服务的资深运维顾问。给定一�
 }`;
 
 interface BuiltContext {
-  baseline: Record<string, unknown> | null;
-  recentBenchmarks: Array<{ id: string; createdAt: string; metrics: unknown }>;
   promSnapshot: PromContext | null;
 }
 
@@ -132,47 +130,9 @@ export class AlertExplainerService {
     return this.buildPrompt(event, context);
   }
 
-  /**
-   * Pull baseline + last few benchmarks for the connection (if any) plus a
-   * Prometheus snapshot around the alert's startsAt so the LLM can reason
-   * about regression vs absolute alert and ground claims on real datapoints.
-   *
-   * Each enrichment is best-effort: Prom fetch failures degrade to `null` and
-   * the narrative falls back to baseline-only reasoning (see SYS_PROMPT_ZH).
-   */
   private async buildContext(event: AlertEvent): Promise<BuiltContext> {
     const promSnapshot = await this.promFetcher.fetchAlertContext(event);
-    if (!event.connectionId) {
-      return { baseline: null, recentBenchmarks: [], promSnapshot };
-    }
-    const baseline = await this.prisma.baseline.findFirst({
-      where: { active: true, benchmark: { connectionId: event.connectionId } },
-      include: {
-        benchmark: { select: { id: true, summaryMetrics: true, createdAt: true } },
-      },
-      orderBy: { updatedAt: "desc" },
-    });
-    const recent = await this.prisma.benchmark.findMany({
-      where: { connectionId: event.connectionId, status: "completed" },
-      orderBy: { createdAt: "desc" },
-      take: 3,
-      select: { id: true, createdAt: true, summaryMetrics: true },
-    });
-    return {
-      baseline: baseline
-        ? {
-            name: baseline.name,
-            createdAt: baseline.createdAt.toISOString(),
-            metrics: baseline.benchmark.summaryMetrics,
-          }
-        : null,
-      recentBenchmarks: recent.map((r) => ({
-        id: r.id,
-        createdAt: r.createdAt.toISOString(),
-        metrics: r.summaryMetrics,
-      })),
-      promSnapshot,
-    };
+    return { promSnapshot };
   }
 
   private buildPrompt(event: AlertEvent, context: BuiltContext): string {
@@ -190,24 +150,6 @@ export class AlertExplainerService {
       "## Annotations",
       `\`\`\`json\n${JSON.stringify(event.annotations, null, 2)}\n\`\`\``,
     ];
-
-    if (context.baseline) {
-      sections.push(
-        "",
-        "## 当前基线",
-        `\`\`\`json\n${JSON.stringify(context.baseline, null, 2)}\n\`\`\``,
-      );
-    } else {
-      sections.push("", "## 当前基线", "_未设_");
-    }
-
-    if (context.recentBenchmarks.length > 0) {
-      sections.push(
-        "",
-        `## 最近 ${context.recentBenchmarks.length} 次 benchmark`,
-        `\`\`\`json\n${JSON.stringify(context.recentBenchmarks, null, 2)}\n\`\`\``,
-      );
-    }
 
     if (context.promSnapshot) {
       const snap = context.promSnapshot;

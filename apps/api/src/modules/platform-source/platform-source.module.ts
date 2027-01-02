@@ -1,8 +1,5 @@
 import { Module } from "@nestjs/common";
 import { PrismaService } from "../../database/prisma.service.js";
-import { BaselineModule } from "../baseline/baseline.module.js";
-import { BenchmarkModule } from "../benchmark/benchmark.module.js";
-import { BenchmarkTemplateModule } from "../benchmark-template/benchmark-template.module.js";
 import { ConnectionModule } from "../connection/connection.module.js";
 import { DiagnosticsModule } from "../diagnostics/diagnostics.module.js";
 import { NotificationsModule } from "../notifications/notifications.module.js";
@@ -18,15 +15,7 @@ import { SourceSyncService } from "./sync/source-sync.service.js";
 import { SourceWatcherService } from "./sync/source-watcher.service.js";
 
 @Module({
-  imports: [
-    ConnectionModule,
-    DiagnosticsModule,
-    QualityGateModule,
-    BenchmarkModule,
-    BenchmarkTemplateModule,
-    BaselineModule,
-    NotificationsModule,
-  ],
+  imports: [ConnectionModule, DiagnosticsModule, QualityGateModule, NotificationsModule],
   controllers: [PlatformSourcesController, DiscoveredModelsController],
   providers: [
     PrismaService,

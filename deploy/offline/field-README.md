@@ -14,7 +14,7 @@ modeldoctor-<chart版本>.tgz              Helm chart 包 —— 现场就装这
 load-and-push.sh                         本目录自带的导入/推送脚本(就是下面要跑的那个)
 README.md                                本文件
 values.yaml                              chart 的默认值,作为参考/起点
-values-external.yaml                     外接数据库 + 外接 S3 场景的 values 示例
+values-external.yaml                     外接数据库 场景的 values 示例
 manifest.txt                             每个镜像及其 digest,审计留档
 checksums.sha256                         上述文件的 sha256,介质传输后的完整性校验
 ```
@@ -65,8 +65,8 @@ printf '%s' '<REGISTRY_PASSWORD>' | \
 
 1. 直接读 tar 自带的 `manifest.json` 得到镜像列表——不需要额外的清单文件;
 2. `docker load` 之后把每个镜像重打标签成 `<registry>/<project>/<原仓库最后一段>:<原tag>` 并推送;
-3. 在 stdout 打印一段 `values-offline.yaml` 片段(`image.*`、`benchmarks.runnerImages.*`、
-   `storage.minio.image` / `mcImage`、`database.postgres.image`、`test.image`)。
+3. 在 stdout 打印一段 `values-offline.yaml` 片段(`image.*`、
+   `database.postgres.image`、`test.image`)。
 
 把第 3 步打印的片段(两条 `---8<---` 分隔线之间的内容)保存成文件:
 
@@ -92,7 +92,7 @@ helm install modeldoctor ./modeldoctor-<chart版本>.tgz \
 
 - `-f` 的顺序有意义,后面的覆盖前面的。`values-offline.yaml`(镜像地址)放前面,现场场景
   values 放后面。
-- 前置条件:`helm` ≥ 3.8、Kubernetes ≥ 1.24、一个可用的默认 StorageClass(内置 Postgres/MinIO
+- 前置条件:`helm` ≥ 3.8、Kubernetes ≥ 1.24、一个可用的默认 StorageClass(内置 Postgres
   要申请 PVC)。
 - 不需要设置 `image.tag`——chart 的 `appVersion` 就是应用镜像的 tag。但离线场景下
   `values-offline.yaml` 里本来就写了 `image.tag`,以它为准。
@@ -115,8 +115,8 @@ less modeldoctor/README.md
 ## 6. 交接前对一遍
 
 - [ ] `sha256sum -c checksums.sha256` 全部 OK。
-- [ ] `load-and-push.sh` 打印的 values 片段里,`image.*` / `benchmarks.runnerImages.*` /
-      `storage.minio.image` / `test.image` 确实指向 `<registry>/<project>/...`,不是残留的
+- [ ] `load-and-push.sh` 打印的 values 片段里,`image.*` / `database.postgres.image` /
+      `test.image` 确实指向 `<registry>/<project>/...`,不是残留的
       `swr.cn-north-4.myhuaweicloud.com/...` 或 `curlimages/curl`。
 - [ ] `helm install` 之后 `kubectl -n <namespace> get pods` 全部 Running/Completed,没有
       `ImagePullBackOff`(有的话就是上一条没对齐)。

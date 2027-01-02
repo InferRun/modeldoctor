@@ -90,10 +90,7 @@ done
 # ---- 3. 按 name 分类,准备 values 覆盖片段 ------------------------------------
 APP_TAG=""; APP_TARGET=""
 POSTGRES_TARGET=""
-MINIO_TARGET=""
-MC_TARGET=""
 CURL_TARGET=""
-RUNNER_LINES=()
 
 for i in "${!SRC_REFS[@]}"; do
   src="${SRC_REFS[$i]}"
@@ -104,17 +101,7 @@ for i in "${!SRC_REFS[@]}"; do
   case "$name" in
     modeldoctor) APP_TAG="$tag"; APP_TARGET="$target" ;;
     postgres) POSTGRES_TARGET="$target" ;;
-    minio) MINIO_TARGET="$target" ;;
-    mc) MC_TARGET="$target" ;;
     curl) CURL_TARGET="$target" ;;
-    md-runner-*)
-      tool="${name#md-runner-}"
-      case "$tool" in
-        vllm-omni-bench) key="vllmOmniBench" ;;
-        *) key="$tool" ;;
-      esac
-      RUNNER_LINES+=("    ${key}: ${target}")
-      ;;
     *)
       echo "警告: 未识别的镜像 name=${name}(来自 ${src}),不会出现在 values 片段里,已按原样推送" >&2
       ;;
@@ -148,19 +135,6 @@ image:
   repository: ${PROJECT}/modeldoctor
   tag: ${APP_TAG}
 EOF
-fi
-if [[ ${#RUNNER_LINES[@]} -gt 0 ]]; then
-  echo "benchmarks:"
-  echo "  runnerImages:"
-  for line in "${RUNNER_LINES[@]}"; do
-    echo "$line"
-  done
-fi
-if [[ -n "$MINIO_TARGET" || -n "$MC_TARGET" ]]; then
-  echo "storage:"
-  echo "  minio:"
-  [[ -n "$MINIO_TARGET" ]] && echo "    image: ${MINIO_TARGET}"
-  [[ -n "$MC_TARGET" ]] && echo "    mcImage: ${MC_TARGET}"
 fi
 if [[ -n "$POSTGRES_TARGET" ]]; then
   echo "database:"

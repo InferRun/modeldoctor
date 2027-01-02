@@ -204,18 +204,14 @@ switcher(".choice", (i) => {
   clearTimeout(timer);
   $("#copy span").textContent = "Copy commands";
   $("#requirements").textContent = i
-    ? "Use Helm 3.8+ and kubectl. Verify the current cluster context first. For a private registry, configure imagePullSecrets in a values file and append --values to the install command."
-    : "For a single team, use Docker Compose 2.20+ and OpenSSL. Log in to the registry first. After installation, open localhost:3001 and register the first administrator.";
+    ? "Set APP_TAG to the published release. Verify your kubectl context and registry access."
+    : "On a connected host, set APP_TAG to the release tag and sign in to the image registry.";
   $(".terminal code").textContent = [
-    "git clone https://github.com/weetime/modeldoctor.git",
+    "git clone https://github.com/InferRun/modeldoctor.git",
     "cd modeldoctor",
-    "git checkout daff8e97",
-    "export MD_REGISTRY=swr.cn-north-4.myhuaweicloud.com/runner",
-    "export MD_VERSION=375-eed62231",
-    "export RUNNER_TAG=$MD_VERSION",
     i
-      ? './install.sh --mode k8s --context "$(kubectl config current-context)"'
-      : "./install.sh --mode docker",
+      ? 'helm upgrade --install md deploy/charts/modeldoctor -n modeldoctor --create-namespace --set-string image.tag="${APP_TAG:?}" --wait'
+      : 'bash deploy/offline/pull-and-save.sh --app-tag "${APP_TAG:?}" --out dist/offline',
   ].join("\n");
 });
 $("#copy").onclick = async () => {

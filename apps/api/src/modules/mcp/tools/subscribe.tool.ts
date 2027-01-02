@@ -5,13 +5,7 @@ import { registerTool } from "./_register.js";
 
 type SubscribeInput = {
   channelId: string;
-  eventType:
-    | "benchmark.completed"
-    | "benchmark.failed"
-    | "diagnostics.failed"
-    | "automation.passed"
-    | "automation.failed"
-    | "automation.regressed";
+  eventType: "diagnostics.failed" | "automation.passed" | "automation.failed";
   connectionId?: string;
 };
 
@@ -26,14 +20,7 @@ export function registerSubscribe(server: McpServer, deps: McpToolDeps): void {
       inputShape: {
         channelId: z.string().describe("Channel id from list_channels."),
         eventType: z
-          .enum([
-            "benchmark.completed",
-            "benchmark.failed",
-            "diagnostics.failed",
-            "automation.passed",
-            "automation.failed",
-            "automation.regressed",
-          ])
+          .enum(["diagnostics.failed", "automation.passed", "automation.failed"])
           .describe("Event type to subscribe to."),
         connectionId: z
           .string()

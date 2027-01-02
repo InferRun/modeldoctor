@@ -15,7 +15,6 @@ function makeConn(over: Partial<DecryptedConnection> = {}): DecryptedConnection 
     customHeaders: "",
     queryParams: "",
     category: "chat",
-    tokenizerHfId: null,
     prometheusDatasource: {
       id: "ds_1",
       baseUrl: "http://prom:9090",

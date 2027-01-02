@@ -1,6 +1,6 @@
 import type { JudgeConfig, JudgeOutcome } from "@modeldoctor/contracts";
 import { Injectable } from "@nestjs/common";
-import { chatCompletion } from "../../insights/llm-client.js";
+import { chatCompletion } from "../../llm-judge/llm-client.js";
 import { LlmJudgeService } from "../../llm-judge/llm-judge.service.js";
 import { createJudgeRegistry, type JudgeRegistry } from "./registry.js";
 import type { JudgeContext } from "./types.js";

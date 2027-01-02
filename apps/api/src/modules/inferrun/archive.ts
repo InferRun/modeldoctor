@@ -98,3 +98,63 @@ export function inspectArchive(bytes: Buffer) {
     throw new BadRequestException("Invalid InferRun archive");
   }
 }
+
+// Accept the controller's comparison envelope or one native result.zip.
+// Never serve report HTML inline or use values from an unverified outer summary.
+export function splitResults(bytes: Buffer) {
+  try {
+    check(bytes?.length && bytes.length <= limit);
+    const names = new Set<string>();
+    let total = 0;
+    const entries = unzipSync(bytes, {
+      filter: ({ name, originalSize }) => {
+        check(!names.has(name) && names.size < 80);
+        names.add(name);
+        if (name !== "baseline.zip" && name !== "candidate.zip") return false;
+        total += originalSize;
+        check(total <= 2 * limit && originalSize <= limit);
+        return true;
+      },
+    });
+    if (!Object.keys(entries).length) return [bytes];
+    check(names.has("request.json") && names.has("summary.json"));
+    return ["baseline.zip", "candidate.zip"]
+      .filter((k) => entries[k])
+      .map((k) => Buffer.from(entries[k]));
+  } catch {
+    throw new BadRequestException("Invalid InferRun bundle");
+  }
+}
+
+export function metrics(bytes: Buffer) {
+  inspectArchive(bytes);
+  const files = unzipSync(bytes, {
+    filter: ({ name }) => name === "result.json" || name === "scope.json",
+  });
+  const result = JSON.parse(Buffer.from(files["result.json"]).toString());
+  const scope = JSON.parse(Buffer.from(files["scope.json"]).toString());
+  const text = (v: unknown) => (typeof v === "string" ? v.slice(0, 512) : null);
+  const number = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+  return {
+    mode: text(scope.mode),
+    window: number(scope.window),
+    reason: text(result.reason),
+    points: result.points.map((p: Record<string, unknown>) => ({
+      id: text(p.id),
+      task: text(p.task),
+      phase: text(p.phase),
+      input: number(p.input),
+      output: number(p.output),
+      concurrency: number(p.c),
+      rate: number(p.rate),
+      prefix: number(p.pct),
+      count: number(p.count),
+      completed: number(p.completed),
+      throughput: number(p.output_tok_s),
+      ttft: number(p.ttft_p50_ms),
+      tpot: number(p.tpot_p95_ms),
+      code: number(p.code),
+      reason: text(p.reason),
+    })),
+  };
+}

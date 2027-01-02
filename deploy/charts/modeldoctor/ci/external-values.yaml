@@ -9,7 +9,7 @@
 # 因此这里改用 existingSecret 路径——与 `values-4pd.yaml` 的约定一致,只声明 Secret
 # *名字*,不出现任何字面量凭据;chart 在 `helm template`/`helm lint` 这类纯渲染路径下
 # 从不校验 existingSecret 是否真的存在(那是 `secretKeyRef`,由 kubelet 在真正调度 Pod
-# 时才解析),足以覆盖 database.external.existingSecret / storage.external.existingSecret
+# 时才解析),足以覆盖 database.external.existingSecret
 # 两条渲染分支,且不需要一个真实可达的外部数据库/对象存储。
 
 database:
@@ -17,15 +17,6 @@ database:
   external:
     existingSecret: modeldoctor-ci-external-db
     existingSecretKey: url
-
-storage:
-  bundled: false
-  # 外接 S3 兼容存储时通常必须是 false(虚拟主机风格域名),与 values-external.yaml 的
-  # 说明一致。
-  forcePathStyle: false
-  external:
-    endpoint: https://s3.ci.invalid
-    existingSecret: modeldoctor-ci-external-s3
 
 ingress:
   enabled: true

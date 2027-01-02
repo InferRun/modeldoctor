@@ -117,9 +117,6 @@ jobs:
 
   # 与 lint-type-test 并行、彼此独立的 chart 作业:helm lint/template 静态渲染校验 +
   # kind 里的真实 helm install/upgrade。static 渲染(lint/template)只能证明"YAML 合法、
-  # values 组合不会在渲染期 fail",证明不了三类只有真实安装才会暴露的缺陷——Namespace
-  # 的 delete-policy 把 benchmarks 命名空间在每次 upgrade 时清空、Secret 里的密码在同一次
-  # 渲染内被计算两次导致应用连不上自己的数据库、建桶 Job 在依赖不可达时永久挂起——这三个
   # 缺陷在本 chart 的开发过程中都真实出现过,且都是 `helm lint`/`helm template` 测不出来的。
   # 后半段(kind 安装)就是为了补上这个盲区。
   chart:
@@ -148,7 +145,7 @@ jobs:
             echo "== helm template -f $f =="
             helm template md deploy/charts/modeldoctor -f "$f" > /dev/null
           done
-          # modeldoctor.validate 明确拒绝 replicaCount != 1(通知派发/K8s watcher/SSE Hub
+          # modeldoctor.validate 明确拒绝 replicaCount != 1(通知派发/SSE Hub
           # 均无选主机制);这里反向断言它必须失败——如果哪天这条护栏被误删,helm
           # template 会意外成功,让下面这个 if 分支把作业判红,而不是静默放过。
           if helm template md deploy/charts/modeldoctor --set replicaCount=2 >/tmp/replica2.out 2>&1; then
@@ -173,9 +170,6 @@ jobs:
           docker buildx build --tag ci.local/modeldoctor:ci --load \
             --cache-from type=gha --cache-to type=gha,mode=max .
 
-      - name: Build pinned MinIO and mc from source
-        run: sh deploy/minio/build.sh
-
       - uses: helm/kind-action@v1
         with:
           version: v0.33.0
@@ -186,7 +180,7 @@ jobs:
           # helm/kind-action 默认集群名是 chart-testing(未显式传 cluster_name 时的默认值,
           # 见该 action 的 action.yaml);这里不写死,直接用同一个默认值,避免和 action
           # 实际创建的集群名不一致。
-          kind load docker-image ci.local/modeldoctor:ci ci.local/minio:RELEASE.2025-04-22T22-12-26Z ci.local/mc:RELEASE.2025-04-16T18-13-26Z --name chart-testing
+          kind load docker-image ci.local/modeldoctor:ci --name chart-testing
 
       - name: helm install(内置依赖 + 载入的本地镜像)+ helm test
         run: |
@@ -197,13 +191,10 @@ jobs:
             --set image.pullPolicy=Never \
             --set ingress.enabled=false \
             --set database.postgres.persistence.size=1Gi \
-            --set storage.minio.image=ci.local/minio:RELEASE.2025-04-22T22-12-26Z \
-            --set storage.minio.mcImage=ci.local/mc:RELEASE.2025-04-16T18-13-26Z \
-            --set storage.minio.persistence.size=1Gi \
             --wait --timeout 15m
           helm test md --namespace modeldoctor --logs
 
-      - name: 断言:seed 真的跑过(官方压测模板存在)
+      - name: 断言:结果表可用
         run: |
           set -euo pipefail
           # @prisma/client 是 apps/api 的依赖,不是根 workspace 的直接依赖;pnpm 的
@@ -215,10 +206,10 @@ jobs:
             env NODE_PATH=/app/apps/api/node_modules node -e "
               const { PrismaClient } = require('@prisma/client');
               const prisma = new PrismaClient();
-              prisma.benchmarkTemplate.count({ where: { isOfficial: true } })
+              prisma.inferRunArchive.count()
                 .then((n) => {
-                  console.log('official benchmark templates:', n);
-                  process.exit(n > 0 ? 0 : 1);
+                  console.log('result archives:', n);
+                  process.exit(n >= 0 ? 0 : 1);
                 })
                 .catch((err) => {
                   console.error(err);
@@ -227,33 +218,18 @@ jobs:
                 .finally(() => prisma.\$disconnect());
             "
 
-      - name: 断言:benchmarks 命名空间的 RBAC 与存储 Secret 到位
+      - name: 断言:必须活过 uninstall 的两个 Secret 都带 resource-policy=keep
         run: |
           set -euo pipefail
-          # kubectl get 本身在对象不存在时非零退出,配合 set -e 会直接判红这一步,
-          # 不会出现"查不到就当没有问题"这种假阴性。
-          verbs="$(kubectl -n modeldoctor-benchmarks get role md-modeldoctor-benchmark-driver \
-            -o jsonpath='{.rules[?(@.resources[0]=="pods")].verbs[*]}')"
-          echo "pods 规则的 verbs: [$verbs]"
-          case " $verbs " in
-            *' watch '*) echo "OK — Role 含 pods:watch" ;;
-            *) echo "::error::Role md-modeldoctor-benchmark-driver 的 pods 规则缺少 watch verb" >&2; exit 1 ;;
-          esac
-          kubectl -n modeldoctor-benchmarks get secret md-benchmark-storage \
-            -o jsonpath='{.metadata.name}{"\n"}'
-
-      - name: 断言:必须活过 uninstall 的三个 Secret 都带 resource-policy=keep
-        run: |
-          set -euo pipefail
-          # PVC(Postgres/MinIO 数据)与 benchmarks 命名空间按设计会活过 helm uninstall,
-          # 承载"打开这些数据"的密钥/密码的三个 Secret 必须跟着一起活下来,否则
+          # PVC(Postgres 数据)按设计会活过 helm uninstall,
+          # 承载"打开这些数据"的密钥/密码的两个 Secret 必须跟着一起活下来,否则
           # "uninstall 后重装到同一命名空间"会:重新生成 CONNECTION_API_KEY_ENCRYPTION_KEY
           # (幸存卷里所有已加密的第三方连接 API Key 永久无法解密),并重新生成内置 Postgres
           # 密码(幸存的 PGDATA 只认初始化时那一个,wait-for-db 会一路重试到超时)。
           # 这个断言防的就是有人"顺手"摘掉这三条注解——注解没了不会有任何红灯,
           # 只会在客户第一次卸载重装时炸。
           fail=0
-          for s in md-modeldoctor-secrets md-modeldoctor-postgres md-modeldoctor-minio; do
+          for s in md-modeldoctor-secrets md-modeldoctor-postgres; do
             policy="$(kubectl -n modeldoctor get secret "$s" \
               -o jsonpath='{.metadata.annotations.helm\.sh/resource-policy}')"
             if [ "$policy" != "keep" ]; then
@@ -268,8 +244,8 @@ jobs:
       - name: 断言:helm upgrade 可重入,五个 keepOrGenerate 字段都不变
         run: |
           set -euo pipefail
-          # 覆盖 modeldoctor.keepOrGenerate 的全部五个落点:应用 Secret 里的三个 auth
-          # 字段(JWT/加密密钥/webhook 密钥),以及 Postgres、MinIO 各自 Secret 里的
+          # 覆盖 modeldoctor.keepOrGenerate 的全部四个落点:应用 Secret 里的三个 auth
+          # 字段(JWT/加密密钥/webhook 密钥),以及 Postgres 各自 Secret 里的
           # 密码字段。三个 auth 字段过去曾经因为 call site 传了 values 侧的 camelCase
           # 名字(而不是 Secret 里实际的字段名)而在每次 upgrade 时静默重新生成——这里
           # 把五个字段放进同一张表统一断言,不要只挑 CONNECTION_API_KEY_ENCRYPTION_KEY
@@ -281,7 +257,6 @@ jobs:
             "modeldoctor|md-modeldoctor-secrets|CONNECTION_API_KEY_ENCRYPTION_KEY"
             "modeldoctor|md-modeldoctor-secrets|ALERTMANAGER_WEBHOOK_SECRET"
             "modeldoctor|md-modeldoctor-postgres|password"
-            "modeldoctor|md-modeldoctor-minio|rootPassword"
           )
 
           # 读取上面表里全部字段的当前值,写进以 $1(数组变量名)命名的数组。任何一个
@@ -332,9 +307,6 @@ jobs:
           kubectl -n modeldoctor logs deploy/md-modeldoctor -c wait-for-db --tail=200 || true
           kubectl -n modeldoctor logs deploy/md-modeldoctor -c migrate-seed --tail=200 || true
           kubectl -n modeldoctor logs deploy/md-modeldoctor --all-containers --tail=200 || true
-          echo "::endgroup::"
-          echo "::group::modeldoctor-benchmarks 命名空间"
-          kubectl -n modeldoctor-benchmarks get all,role,rolebinding,secrets -o wide || true
           echo "::endgroup::"
           echo "::group::events(按时间排序,全部命名空间)"
           kubectl get events -A --sort-by=.lastTimestamp || true

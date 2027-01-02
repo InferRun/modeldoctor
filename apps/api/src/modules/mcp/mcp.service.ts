@@ -10,7 +10,6 @@ import { PrismaService } from "../../database/prisma.service.js";
 import { AlertsService } from "../alerts/alerts.service.js";
 import { PrometheusFetcherService } from "../alerts/prometheus-fetcher.service.js";
 import { SubscribersService } from "../alerts/subscribers.service.js";
-import { BenchmarkService } from "../benchmark/benchmark.service.js";
 import { ConnectionService } from "../connection/connection.service.js";
 import { DiscoveryService } from "../connection/discovery/discovery.service.js";
 import { DiagnosticsService } from "../diagnostics/diagnostics.service.js";
@@ -20,20 +19,16 @@ import { SubscriptionsService } from "../notifications/subscriptions.service.js"
 import { PrometheusDatasourceService } from "../prometheus-datasource/prometheus-datasource.service.js";
 import { RunsService } from "../quality-gate/services/runs.service.js";
 import { ConfirmTokenService } from "./confirm-token.service.js";
-import { registerCompareBenchmarks } from "./tools/compare-benchmarks.tool.js";
 import { registerCreateChannel } from "./tools/create-channel.tool.js";
 import { registerDiscoverConnection } from "./tools/discover-connection.tool.js";
 import { registerGetAlertExplanation } from "./tools/get-alert-explanation.tool.js";
-import { registerGetBenchmark } from "./tools/get-benchmark.tool.js";
 import { registerGetEngineMetricCatalog } from "./tools/get-engine-metric-catalog.tool.js";
 import { registerGetQualityGateRun } from "./tools/get-quality-gate-run.tool.js";
 import { registerListAlerts } from "./tools/list-alerts.tool.js";
-import { registerListBenchmarks } from "./tools/list-benchmarks.tool.js";
 import { registerListChannels } from "./tools/list-channels.tool.js";
 import { registerListConnections } from "./tools/list-connections.tool.js";
 import { registerListPrometheusDatasources } from "./tools/list-prometheus-datasources.tool.js";
 import { registerQueryPrometheus } from "./tools/query-prometheus.tool.js";
-import { registerRunBenchmark } from "./tools/run-benchmark.tool.js";
 import { registerRunDiagnostics } from "./tools/run-diagnostics.tool.js";
 import { registerRunQualityGate } from "./tools/run-quality-gate.tool.js";
 import { registerSetConnectionPrometheusSource } from "./tools/set-connection-prometheus-source.tool.js";
@@ -70,7 +65,6 @@ export class McpService {
     private readonly prisma: PrismaService,
     private readonly discovery: DiscoveryService,
     private readonly connections: ConnectionService,
-    private readonly benchmarks: BenchmarkService,
     private readonly diagnostics: DiagnosticsService,
     private readonly channels: ChannelsService,
     private readonly subscriptions: SubscriptionsService,
@@ -114,7 +108,6 @@ export class McpService {
       isAdmin,
       discovery: this.discovery,
       connections: this.connections,
-      benchmarks: this.benchmarks,
       diagnostics: this.diagnostics,
       channels: this.channels,
       subscriptions: this.subscriptions,
@@ -140,7 +133,6 @@ export class McpService {
     };
     registerDiscoverConnection(server, deps);
     registerListConnections(server, deps);
-    registerListBenchmarks(server, deps);
     registerRunDiagnostics(server, deps);
     registerListChannels(server, deps);
     registerCreateChannel(server, deps);
@@ -155,12 +147,9 @@ export class McpService {
     registerSetDefaultPrometheusDatasource(server, deps);
     registerQueryPrometheus(server, deps);
     registerGetEngineMetricCatalog(server, deps);
-    registerCompareBenchmarks(server, deps);
-    registerGetBenchmark(server, deps);
     registerGetQualityGateRun(server, deps);
 
     if (deps.allowExecute) {
-      registerRunBenchmark(server, deps);
       registerRunQualityGate(server, deps);
     }
 
@@ -194,7 +183,6 @@ export interface McpToolDeps {
   isAdmin: boolean;
   discovery: DiscoveryService;
   connections: ConnectionService;
-  benchmarks: BenchmarkService;
   diagnostics: DiagnosticsService;
   channels: ChannelsService;
   subscriptions: SubscriptionsService;

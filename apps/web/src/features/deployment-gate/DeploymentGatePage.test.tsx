@@ -66,11 +66,8 @@ function makeModel(overrides: Partial<DiscoveredModelPublic> = {}): DiscoveredMo
     steps: ["diagnostics"],
     evaluationId: null,
     gateConfig: null,
-    benchmarkTemplateId: null,
     schedule: "off",
     nextScheduledAt: null,
-    baselineId: null,
-    regressionThresholds: null,
     lastRun: {
       id: "a1",
       discoveredModelId: "m1",
@@ -78,10 +75,9 @@ function makeModel(overrides: Partial<DiscoveredModelPublic> = {}): DiscoveredMo
       trigger: "revision",
       status: "completed",
       currentStep: null,
-      verdict: "regressed",
+      verdict: "failed",
       diagnosticsRunId: null,
       evaluationRunId: null,
-      benchmarkId: null,
       summary: null,
       startedAt: null,
       finishedAt: null,
@@ -121,7 +117,7 @@ describe("DeploymentGatePage", () => {
     );
     expect(screen.getByText("vLLM 0.11.0")).toBeInTheDocument();
     expect(screen.getByText(/无专属路由|No dedicated route/)).toBeInTheDocument();
-    expect(screen.getByText(/性能退化|Regressed/)).toBeInTheDocument();
+    expect(screen.getByText(/失败|Failed/)).toBeInTheDocument();
     // (d) unroutable → automation switch must be disabled server-side rejects it.
     expect(screen.getByRole("switch")).toBeDisabled();
   });

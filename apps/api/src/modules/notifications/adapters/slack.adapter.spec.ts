@@ -19,7 +19,7 @@ describe("sendSlack", () => {
   it("POSTs { text } payload with formatted message", async () => {
     fetchMock.mockResolvedValueOnce(new Response("ok", { status: 200 }));
     await sendSlack("https://hooks.slack.com/services/AAA/BBB/CCC", {
-      eventType: "benchmark.completed",
+      eventType: "diagnostics.failed",
       payload: { name: "bench-1", status: "completed", connectionId: "c1" },
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -27,7 +27,7 @@ describe("sendSlack", () => {
     expect(url).toBe("https://hooks.slack.com/services/AAA/BBB/CCC");
     expect(init.method).toBe("POST");
     const parsed = JSON.parse(init.body as string) as { text: string };
-    expect(parsed.text).toContain("benchmark.completed");
+    expect(parsed.text).toContain("diagnostics.failed");
     expect(parsed.text).toContain("bench-1");
   });
 

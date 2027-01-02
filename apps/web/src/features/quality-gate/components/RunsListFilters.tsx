@@ -11,8 +11,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useConnections } from "@/features/connections/queries";
-import { DateRangeFilter } from "../../benchmarks/DateRangeFilter";
 import { useEvaluations } from "../queries";
+import { DateRangeFilter } from "./DateRangeFilter";
 
 const SEARCH_DEBOUNCE_MS = 300;
 const ALL = "__all__";

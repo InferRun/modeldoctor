@@ -27,7 +27,7 @@ import { CurrentUser } from "../../common/decorators/current-user.decorator.js";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe.js";
 import type { JwtPayload } from "../auth/jwt.strategy.js";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard.js";
-import { chatCompletion } from "../insights/llm-client.js";
+import { chatCompletion } from "../llm-judge/llm-client.js";
 import { type LlmJudgeActor, LlmJudgeService } from "./llm-judge.service.js";
 
 function actorFrom(user: JwtPayload): LlmJudgeActor {

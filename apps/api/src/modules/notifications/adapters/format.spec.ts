@@ -74,22 +74,22 @@ describe("formatText — per-eventType shapes", () => {
     expect(out).toContain("connection=cmp_z");
   });
 
-  it("benchmark.completed keeps the original shape (name + status + connection)", () => {
+  it("diagnostics.failed keeps the original shape (name + status + connection)", () => {
     const out = formatText({
-      eventType: "benchmark.completed",
+      eventType: "diagnostics.failed",
       payload: { name: "qwen-baseline", status: "succeeded", connectionId: "cmp1" },
     });
     expect(out).toBe(
-      "[ModelDoctor] benchmark.completed qwen-baseline status=succeeded connection=cmp1",
+      "[ModelDoctor] diagnostics.failed qwen-baseline status=succeeded connection=cmp1",
     );
   });
 
-  it("benchmark.failed falls back to runId when name is missing", () => {
+  it("diagnostics.failed falls back to runId when name is missing", () => {
     const out = formatText({
-      eventType: "benchmark.failed",
+      eventType: "diagnostics.failed",
       payload: { runId: "run_abc", status: "failed" },
     });
-    expect(out).toBe("[ModelDoctor] benchmark.failed run_abc status=failed");
+    expect(out).toBe("[ModelDoctor] diagnostics.failed run_abc status=failed");
   });
 
   it("unknown eventType uses the benchmark-style fallback", () => {
@@ -100,9 +100,9 @@ describe("formatText — per-eventType shapes", () => {
     expect(out).toBe("[ModelDoctor] diagnostics.failed endpoint-health status=failed");
   });
 
-  it("formats automation.regressed with model name and verdict, keeping the [ModelDoctor] keyword prefix", () => {
+  it("formats automation.failed with model name and verdict, keeping the [ModelDoctor] keyword prefix", () => {
     const text = formatText({
-      eventType: "automation.regressed",
+      eventType: "automation.failed",
       payload: {
         modelName: "qwen",
         verdict: "regressed",

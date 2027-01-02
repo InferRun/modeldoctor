@@ -19,7 +19,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
-import { numberField } from "@/features/benchmarks/forms/_shared/numberField";
+import { numberField } from "./numberField";
 import { useCreateSkill, useUpdateSkill } from "./queries";
 
 export type SkillSheetMode = { kind: "create" } | { kind: "edit"; existing: SkillPublic };

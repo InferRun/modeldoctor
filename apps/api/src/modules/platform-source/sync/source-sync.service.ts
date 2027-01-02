@@ -7,12 +7,7 @@ import { GpustackClientFactory } from "../gpustack/gpustack-client.js";
 import type { GpustackInstance, GpustackModel, GpustackRoute } from "../gpustack/types.js";
 import { PlatformSourcesService } from "../sources/platform-sources.service.js";
 import { buildSnapshot, deploymentFingerprint } from "./fingerprint.js";
-import {
-  resolveDedicatedRoute,
-  tokenizerFromSource,
-  toModalityCategory,
-  toServerKind,
-} from "./mapping.js";
+import { resolveDedicatedRoute, toModalityCategory, toServerKind } from "./mapping.js";
 
 export interface ReadyRevisionEvent {
   discoveredModelId: string;
@@ -70,7 +65,7 @@ export class SourceSyncService {
   /**
    * Same inversion as `setReadyListener`: `markRemoved` must cancel the
    * removed model's in-flight automation run *through the runner* (spec §9 —
-   * the child Benchmark / EvaluationRun has to be cancelled too), but sync
+   * the child EvaluationRun has to be cancelled too), but sync
    * must never import the runner. The runner registers here in onModuleInit.
    */
   setCancelRunsListener(fn: (discoveredModelId: string, reason: string) => Promise<void>): void {
@@ -275,7 +270,6 @@ export class SourceSyncService {
         category: toModalityCategory(categories),
         tags: ["gpustack"],
         serverKind: toServerKind(m.backend),
-        tokenizerHfId: tokenizerFromSource(m),
       });
       connectionId = conn.id;
     } else if (
@@ -356,7 +350,7 @@ export class SourceSyncService {
       if (dm.connectionId)
         await this.connections.update(src.userId, dm.connectionId, { enabled: false });
       // spec §9: cancel the in-flight run. This has to go through the runner
-      // so the child Benchmark / EvaluationRun (a live K8s job) is cancelled
+      // so the child EvaluationRun is cancelled
       // too — a raw updateMany here would flip the AutomationRun row and
       // leave the GPU job running forever.
       await this.cancelRuns(dm.id);

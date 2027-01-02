@@ -4,29 +4,22 @@ import {
   type AutomationSummary,
   type AutomationTrigger,
   type AutomationVerdict,
-  type CreateBenchmarkRequest,
   DEFAULT_GATE_CONFIG,
-  DEFAULT_REGRESSION_THRESHOLDS,
   type GateConfig,
-  type RegressionThresholds,
 } from "@modeldoctor/contracts";
 import { Injectable, Logger, type OnModuleInit } from "@nestjs/common";
 import { type AutomationRun, type DiscoveredModel, Prisma } from "@prisma/client";
 import { PrismaService } from "../../../database/prisma.service.js";
-import { BaselineService } from "../../baseline/baseline.service.js";
-import { BenchmarkService } from "../../benchmark/benchmark.service.js";
-import { IN_PROGRESS_STATES } from "../../benchmark/constants.js";
-import { BenchmarkTemplateRepository } from "../../benchmark-template/benchmark-template.repository.js";
 import { ConnectionService } from "../../connection/connection.service.js";
 import { DiagnosticsService } from "../../diagnostics/diagnostics.service.js";
 import { NotifyService } from "../../notifications/notify.service.js";
 import { RunsService } from "../../quality-gate/services/runs.service.js";
 import { toProbes } from "../sync/mapping.js";
 import { SourceSyncService } from "../sync/source-sync.service.js";
-import { detectRegression, nextScheduleAt } from "./regression.js";
+import { nextScheduleAt } from "./schedule.js";
 
 const LEASE_MS = 60_000;
-type Step = AutomationStep | "compare";
+type Step = AutomationStep;
 type RunCtx = AutomationRun & { model: DiscoveredModel & { source: { userId: string } } };
 
 @Injectable()
@@ -38,9 +31,6 @@ export class AutomationRunnerService implements OnModuleInit {
     private readonly connections: ConnectionService,
     private readonly diagnostics: DiagnosticsService,
     private readonly runs: RunsService,
-    private readonly benchmarks: BenchmarkService,
-    private readonly templates: BenchmarkTemplateRepository,
-    private readonly baselines: BaselineService,
     private readonly notify: NotifyService,
     private readonly sync: SourceSyncService,
   ) {}
@@ -58,7 +48,7 @@ export class AutomationRunnerService implements OnModuleInit {
     });
     // Sync must not import the runner (spec: one-way dependency), so it hands
     // removed models back here instead of writing the cancellation itself —
-    // only cancel() also cancels the child Benchmark / EvaluationRun.
+    // only cancel() also cancels the child EvaluationRun.
     this.sync.setCancelRunsListener(async (discoveredModelId, reason) => {
       const active = await this.prisma.automationRun.findMany({
         where: { discoveredModelId, status: { in: ["pending", "running"] } },
@@ -126,13 +116,6 @@ export class AutomationRunnerService implements OnModuleInit {
       },
     });
     if (count === 0) return;
-    if (run.benchmarkId) {
-      await this.benchmarks.cancel(run.benchmarkId, userId).catch((e) => {
-        this.log.warn(
-          `cancel benchmark ${run.benchmarkId} for automation run ${runId} failed: ${(e as Error).message}`,
-        );
-      });
-    }
     if (run.evaluationRunId) {
       await this.runs.cancel(userId, run.evaluationRunId).catch((e) => {
         this.log.warn(
@@ -212,10 +195,9 @@ export class AutomationRunnerService implements OnModuleInit {
     return count === 1;
   }
 
-  private effectiveSteps(trigger: AutomationTrigger, model: DiscoveredModel): Step[] {
-    if (trigger === "schedule") return ["benchmark", "compare"];
+  private effectiveSteps(_trigger: AutomationTrigger, model: DiscoveredModel): Step[] {
     const chosen = AUTOMATION_STEPS.filter((s) => model.steps.includes(s));
-    return chosen.includes("benchmark") ? [...chosen, "compare"] : chosen;
+    return chosen;
   }
 
   private async load(id: string): Promise<RunCtx> {
@@ -305,54 +287,6 @@ export class AutomationRunnerService implements OnModuleInit {
           gateWarning: er.gateResult === "WARNING",
         });
       }
-      case "benchmark": {
-        if (!run.benchmarkId) {
-          const tplId = run.model.benchmarkTemplateId;
-          const tpl = tplId ? await this.templates.findByIdOrNull(tplId) : null;
-          if (!tpl)
-            return this.finish(id, "error", { step, stepMessage: "benchmark template not found" });
-          const b = await this.benchmarks.create(userId, {
-            scenario: tpl.scenario as CreateBenchmarkRequest["scenario"],
-            tool: tpl.tool as CreateBenchmarkRequest["tool"],
-            connectionId,
-            name: `auto-${run.model.name}-${run.id.slice(-8)}`.slice(0, 128),
-            params: tpl.config as Record<string, unknown>,
-            templateId: tpl.id,
-          });
-          // Same orphan guard as quality_gate above: benchmarks.create() just
-          // launched a real K8s job. If a revision trigger's cancel() ran while
-          // that create() was in flight, it read benchmarkId as still null and
-          // couldn't cancel the job it doesn't know about yet — so if the row
-          // is no longer "running", cancel the job ourselves instead of wiring
-          // its id onto a dead automation run (which no cancel()/tick() would
-          // ever reach again, since both filter on status: "running").
-          //
-          // `benchmarkId: null` covers the second race: benchmarks.create() is
-          // a real K8s submit and can outrun the 60s lease, letting another
-          // replica re-enter advance(), see benchmarkId still null and submit
-          // a SECOND benchmark. Without this clause both writes report
-          // count === 1 and the first job is orphaned uncancelled.
-          const { count } = await this.prisma.automationRun.updateMany({
-            where: { id, status: "running", benchmarkId: null },
-            data: { benchmarkId: b.id },
-          });
-          if (count === 0) {
-            await this.benchmarks.cancel(b.id, userId).catch((e) => {
-              this.log.warn(
-                `orphaned benchmark ${b.id} for superseded automation run ${id}: ${(e as Error).message}`,
-              );
-            });
-          }
-          return;
-        }
-        const b = await this.prisma.benchmark.findUniqueOrThrow({ where: { id: run.benchmarkId } });
-        if ((IN_PROGRESS_STATES as readonly string[]).includes(b.status)) return;
-        if (b.status !== "completed")
-          return this.finish(id, "error", { step, stepMessage: `benchmark ${b.status}` });
-        return this.nextStep(run, step, { step, outcome: "ok" });
-      }
-      case "compare":
-        return this.compare(run, userId);
     }
   }
 
@@ -396,63 +330,6 @@ export class AutomationRunnerService implements OnModuleInit {
     };
   }
 
-  private async compare(run: RunCtx, userId: string): Promise<void> {
-    const b = await this.prisma.benchmark.findUniqueOrThrow({ where: { id: run.benchmarkId! } });
-    const baselineId = run.model.baselineId;
-    let summary = this.appendStep(run.summary, { step: "compare", outcome: "ok" });
-
-    if (!baselineId) {
-      const bl = await this.baselines.create(userId, {
-        benchmarkId: b.id,
-        name: `${run.model.name} @ ${run.revisionId.slice(-8)}`,
-        tags: ["gpustack"],
-      });
-      await this.prisma.discoveredModel.update({
-        where: { id: run.model.id },
-        data: { baselineId: bl.id },
-      });
-      summary = {
-        ...summary,
-        baselineEstablished: true,
-        regression: { compared: false, reason: "baseline established", metrics: [] },
-      };
-      return this.finishWithSummary(run.id, "passed", summary);
-    }
-
-    // Scoped to the run's owner as defence in depth: `baselineId` is
-    // validated on write (DiscoveredModelsService.update), but an unscoped
-    // read here would surface another user's summaryMetrics in this run's
-    // summary, UI and webhook payload if that validation were ever bypassed.
-    const baseline = await this.prisma.baseline.findFirst({
-      where: { id: baselineId, userId },
-      include: { benchmark: true },
-    });
-    if (!baseline) {
-      summary = {
-        ...summary,
-        regression: { compared: false, reason: "baseline missing", metrics: [] },
-      };
-      return this.finishWithSummary(run.id, "passed", summary);
-    }
-    if (baseline.benchmark.templateId !== b.templateId) {
-      summary = {
-        ...summary,
-        regression: { compared: false, reason: "template changed", baselineId, metrics: [] },
-      };
-      return this.finishWithSummary(run.id, "passed", summary);
-    }
-    const thresholds =
-      (run.model.regressionThresholds as RegressionThresholds | null) ??
-      DEFAULT_REGRESSION_THRESHOLDS;
-    const r = detectRegression({
-      baseline: baseline.benchmark.summaryMetrics,
-      candidate: b.summaryMetrics,
-      thresholds,
-    });
-    summary = { ...summary, regression: { compared: true, baselineId, metrics: r.metrics } };
-    return this.finishWithSummary(run.id, r.regressed ? "regressed" : "passed", summary);
-  }
-
   private async finish(
     id: string,
     verdict: AutomationVerdict,
@@ -487,12 +364,7 @@ export class AutomationRunnerService implements OnModuleInit {
     });
     if (count === 0) return; // 已被取消 / 已由其它副本完成
     const run = await this.load(id);
-    const eventType =
-      verdict === "passed"
-        ? "automation.passed"
-        : verdict === "regressed"
-          ? "automation.regressed"
-          : "automation.failed";
+    const eventType = verdict === "passed" ? "automation.passed" : "automation.failed";
     await this.notify.emit({
       eventType,
       userId: run.model.source.userId,
@@ -504,7 +376,6 @@ export class AutomationRunnerService implements OnModuleInit {
         revisionId: run.revisionId,
         trigger: run.trigger,
         verdict,
-        benchmarkId: run.benchmarkId,
         evaluationRunId: run.evaluationRunId,
         summary,
       },
@@ -521,7 +392,7 @@ export class AutomationRunnerService implements OnModuleInit {
         nextScheduledAt: { lte: now },
         status: { in: ["new", "active"] },
         currentRevisionId: { not: null },
-        // A disabled source must not keep submitting GPU benchmarks against
+        // A disabled source must not keep submitting jobs against
         // an endpoint the user took offline (and emitting automation.failed).
         source: { enabled: true },
       },

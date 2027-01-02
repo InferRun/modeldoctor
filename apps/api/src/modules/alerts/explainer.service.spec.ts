@@ -7,7 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 // graph — chatCompletion is hit inside explainAsync, and we want to assert
 // the explainer writes a row even when the Prom fetch returns null without
 // reaching out to a real provider.
-vi.mock("../insights/llm-client.js", () => ({
+vi.mock("../llm-judge/llm-client.js", () => ({
   chatCompletion: vi.fn(async () => ({
     content: JSON.stringify({
       ai_severity: "warning",
@@ -111,8 +111,6 @@ describe("AlertExplainerService — buildPrompt", () => {
 
   it("omits the 告警时段指标 section when promSnapshot is null", () => {
     const prompt = svc._test_buildPrompt(makeEvent(), {
-      baseline: null,
-      recentBenchmarks: [],
       promSnapshot: null,
     });
     expect(prompt).not.toContain("告警时段指标");
@@ -120,8 +118,6 @@ describe("AlertExplainerService — buildPrompt", () => {
 
   it("includes the section + datasource name + a numeric value when promSnapshot present", () => {
     const prompt = svc._test_buildPrompt(makeEvent(), {
-      baseline: null,
-      recentBenchmarks: [],
       promSnapshot: makeSnapshot(),
     });
     expect(prompt).toContain("告警时段指标");

@@ -49,76 +49,6 @@ export const EnvSchema = z.object({
     },
     { message: "must be a base64 string that decodes to exactly 32 bytes" },
   ),
-  BENCHMARK_K8S_NAMESPACE: z.string().min(1).default("modeldoctor-benchmarks"),
-  // K8s watcher mode.
-  //   off:     informer 不启动（开发本机 / 单元测试）—— 没有 pod 状态机驱动
-  //   primary: informer 启动，作为状态机主驱动（生产 + e2e）
-  //   poll:    informer 不启动，只跑周期 reconcile（短 list 调用，可重试）。
-  //            用于到 apiserver 的链路不可靠、长 watch 流频繁断线的场景
-  //            （如跨网/VPN）。靠 BENCHMARK_RECONCILE_INTERVAL_SEC 推进状态；
-  //            放弃实时日志流，但终态/报告照常落地。
-  K8S_WATCHER_MODE: z.enum(["off", "primary", "poll"]).default("primary"),
-  // S3-compatible object storage — used by S3ReportStorage to persist run
-  // artifacts (stdout, files) so the watcher can read them after pod exit.
-  // S3_REGION defaults to us-east-1: MinIO ignores it but AWS SDK requires a
-  // non-empty region string.
-  S3_ENDPOINT: z.string().url(),
-  S3_ACCESS_KEY: z.string().min(1),
-  S3_SECRET_KEY: z.string().min(1),
-  S3_BUCKET: z.string().min(1),
-  S3_REGION: z.string().default("us-east-1"),
-  // Path-style (endpoint/bucket/key) vs virtual-hosted (bucket.endpoint/key)
-  // addressing. MinIO needs path-style (default true). Aliyun OSS (and AWS S3
-  // proper) REQUIRE virtual-hosted — set this false. When false the runner's
-  // boto3 client must match (S3_FORCE_PATH_STYLE is also read in s3_writer.py).
-  S3_FORCE_PATH_STYLE: envBoolean.default(true),
-  // 等待状态进 ImagePullBackOff/CrashLoopBackOff 等 FATAL waiting 多久后翻 failed。
-  // K8s 社区惯例 60s；registry 限速 / 短暂网络抖动通常 < 30s。
-  WAITING_FATAL_GRACE_SEC: z.coerce.number().int().positive().default(60),
-  // 周期性 reconcile 兜底间隔（秒）。informer 是状态机主驱动，但 @kubernetes/client-node
-  // 的 informer 遇到非-410 watch 错误后只会停掉（README 要求手动 restart）；即便我们已在
-  // error handler 里重启它，再叠一层周期 reconcile 才能彻底消除「informer 死掉 = 全断」单点。
-  // 0 = 关闭周期兜底（仅靠 informer + 启动时 reconcile）。
-  BENCHMARK_RECONCILE_INTERVAL_SEC: z.coerce.number().int().min(0).default(30),
-  // 周期 reconcile 把「无 pod 且无 result.json」判为孤儿 failed 前，benchmark 至少要存活这么久。
-  // 防止 submit→Job/pod 尚未创建的瞬时竞态把刚提交的 run 误杀。
-  BENCHMARK_ORPHAN_MIN_AGE_SEC: z.coerce.number().int().positive().default(60),
-  // Per-tool runner images (#53 Phase 2 / #78). K8s is the only execution mode.
-  RUNNER_IMAGE_GUIDELLM: z.string().min(1),
-  RUNNER_IMAGE_VEGETA: z.string().min(1),
-  RUNNER_IMAGE_EVALSCOPE: z.string().min(1),
-  RUNNER_IMAGE_AIPERF: z.string().min(1),
-  RUNNER_IMAGE_TAU3: z.string().min(1),
-  RUNNER_IMAGE_VLLM_OMNI_BENCH: z.string().min(1),
-  // Optional HuggingFace endpoint injected as HF_ENDPOINT into every runner
-  // Job. Point it at a reachable mirror / internal HF proxy (e.g.
-  // https://hf-mirror.com) so aiperf/guidellm load tokenizers from there
-  // instead of huggingface.co — fixes per-run fetch flakes + air-gapped
-  // clusters (#339). Trailing slash is stripped (huggingface_hub rejects it).
-  RUNNER_HF_ENDPOINT: z.string().url().optional(),
-  // Optional HF_TOKEN for the runner (rate limits / gated tokenizers).
-  RUNNER_HF_TOKEN: z.string().optional(),
-  // Set to "1" or "true" to inject HF_HUB_OFFLINE=1 (use only locally-cached files).
-  RUNNER_HF_OFFLINE: z.string().optional(),
-  BENCHMARK_DEFAULT_MAX_DURATION_SECONDS: z.coerce.number().int().positive().default(1800),
-  // Optional HuggingFace tokenizer id for guidellm synthetic prompt token
-  // counting (passed as --processor). Set this when the target gateway
-  // exposes a local model name (e.g. "gen-studio_…") that doesn't resolve
-  // on HF — the tokenizer needs to come from somewhere. Example:
-  // BENCHMARK_PROCESSOR=Qwen/Qwen2.5-0.5B-Instruct
-  BENCHMARK_PROCESSOR: z.string().optional(),
-  // Max concurrent in-flight requests for throughput-mode runs.
-  // guidellm 0.5.x ThroughputProfile requires this; constant/poisson rate
-  // modes ignore it. 100 is a sensible default for medium-tier targets;
-  // tune up for high-RPS clusters or down for fragile ones.
-  BENCHMARK_DEFAULT_MAX_CONCURRENCY: z.coerce.number().int().positive().default(100),
-  // Optional override for the kubeconfig file used by the K8s driver.
-  // Out-of-cluster local dev: set this to a specific kubeconfig (e.g. an
-  // isolated k3d config) so the driver doesn't pick up your default
-  // ~/.kube/config (which may point at a real cluster).
-  // In-cluster production: leave unset; @kubernetes/client-node falls back
-  // to the in-cluster ServiceAccount automatically.
-  KUBECONFIG: z.string().optional(),
   DISABLE_FIRST_USER_ADMIN: envBoolean.default(false),
 
   // Optional web-app base URL used in outbound notification templates
@@ -165,7 +95,7 @@ export const EnvSchema = z.object({
   // User ids are Prisma cuid()s, not UUIDs — just require a non-empty
   // string and let the first tool call surface a 404 if it doesn't match.
   MCP_USER_ID: z.string().min(1).optional(),
-  // Gate the execute-class MCP tools (run_benchmark / run_quality_gate). They
+  // Gate the execute-class MCP tools (run_quality_gate). They
   // use a dry-run + confirm-token handshake but still let an agent spend GPU;
   // set false for a read-only MCP deployment.
   MCP_ALLOW_EXECUTE: envBoolean.default(true),

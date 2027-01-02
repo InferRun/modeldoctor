@@ -1,7 +1,6 @@
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PrismaService } from "../../src/database/prisma.service.js";
-import { BenchmarkRepository } from "../../src/modules/benchmark/benchmark.repository.js";
 import { bootE2E, type E2EContext } from "../helpers/app.js";
 
 describe("Auth (e2e)", () => {
@@ -273,119 +272,6 @@ describe("Auth (e2e)", () => {
     expect(typeof bRotated.body.accessTokenExpiresAt).toBe("string");
   });
 
-  // ── 11. Admin sees benchmarks from all users ──────────────────────────────
-  it("GET /api/benchmarks?scope=all with admin token → sees all users' benchmarks", async () => {
-    const repo = ctx.app.get(BenchmarkRepository);
-
-    // Re-use the admin account registered in test #1
-    const adminLoginRes = await request(ctx.app.getHttpServer())
-      .post("/api/auth/login")
-      .send({ email: "admin@example.com", password: "Password1!" })
-      .expect(201);
-    const adminToken = adminLoginRes.body.accessToken as string;
-    const adminId = adminLoginRes.body.user.id as string;
-
-    // Register another user to own some benchmarks
-    const user2Res = await request(ctx.app.getHttpServer())
-      .post("/api/auth/register")
-      .send({ email: "rbac-user@example.com", password: "Password1!" })
-      .expect(201);
-    const user2Id = user2Res.body.user.id as string;
-
-    // Seed vegeta benchmarks for both users via BenchmarkRepository
-    const adminRow = await repo.create({
-      userId: adminId,
-      scenario: "gateway",
-      tool: "vegeta",
-      name: "admin-run",
-      params: { apiType: "chat", apiBaseUrl: "http://admin-run", model: "m", rate: 1, duration: 1 },
-    });
-    await repo.update(adminRow.id, {
-      status: "completed",
-      completedAt: new Date(),
-      summaryMetrics: {},
-    });
-
-    const user2Row = await repo.create({
-      userId: user2Id,
-      scenario: "gateway",
-      tool: "vegeta",
-      name: "user2-run",
-      params: { apiType: "chat", apiBaseUrl: "http://user2-run", model: "m", rate: 1, duration: 1 },
-    });
-    await repo.update(user2Row.id, {
-      status: "completed",
-      completedAt: new Date(),
-      summaryMetrics: {},
-    });
-
-    const adminBenchmarksRes = await request(ctx.app.getHttpServer())
-      .get("/api/benchmarks?scope=all")
-      .set("Authorization", `Bearer ${adminToken}`)
-      .expect(200);
-
-    const urls = adminBenchmarksRes.body.items.map(
-      (r: { params: { apiBaseUrl?: string } }) => r.params?.apiBaseUrl,
-    );
-    expect(urls).toContain("http://admin-run");
-    expect(urls).toContain("http://user2-run");
-  });
-
-  // ── 12. User sees only own benchmarks (default scope=own) ────────────────
-  it("GET /api/benchmarks (no scope) with user token → only own benchmarks", async () => {
-    const repo = ctx.app.get(BenchmarkRepository);
-
-    const userRes = await request(ctx.app.getHttpServer())
-      .post("/api/auth/register")
-      .send({ email: "own-runs-user@example.com", password: "Password1!" })
-      .expect(201);
-    const userId = userRes.body.user.id as string;
-    const userToken = userRes.body.accessToken as string;
-
-    // Seed a vegeta benchmark for this user via BenchmarkRepository
-    const row = await repo.create({
-      userId,
-      scenario: "gateway",
-      tool: "vegeta",
-      name: "own-run",
-      params: { apiType: "chat", apiBaseUrl: "http://own-run", model: "m", rate: 1, duration: 1 },
-    });
-    await repo.update(row.id, { status: "completed", completedAt: new Date(), summaryMetrics: {} });
-
-    const benchmarksRes = await request(ctx.app.getHttpServer())
-      .get("/api/benchmarks")
-      .set("Authorization", `Bearer ${userToken}`)
-      .expect(200);
-
-    // All returned benchmarks must belong to this user
-    expect(benchmarksRes.body.items.every((r: { userId: string }) => r.userId === userId)).toBe(
-      true,
-    );
-    expect(
-      benchmarksRes.body.items.some(
-        (r: { params: { apiBaseUrl?: string } }) => r.params?.apiBaseUrl === "http://own-run",
-      ),
-    ).toBe(true);
-  });
-
-  // ── 13. Non-admin user requesting scope=all → 403 ─────────────────────────
-  it("GET /api/benchmarks?scope=all with non-admin token → 403 + admin-role message", async () => {
-    const userRes = await request(ctx.app.getHttpServer())
-      .post("/api/auth/register")
-      .send({ email: "scope-forbidden-user@example.com", password: "Password1!" })
-      .expect(201);
-    const userToken = userRes.body.accessToken as string;
-
-    const res = await request(ctx.app.getHttpServer())
-      .get("/api/benchmarks?scope=all")
-      .set("Authorization", `Bearer ${userToken}`)
-      .expect(403);
-    // AllExceptionsFilter preserves the domain-specific code from the exception body.
-    expect(res.body.error.code).toBe("BENCHMARK_SCOPE_FORBIDDEN");
-    expect(res.body.error.message).toMatch(/admin role required/i);
-  });
-
-  // ── Grace window: concurrent refresh ──────────────────────────────────────
   it("two concurrent /refresh with same cookie → both 201; exactly one rotates cookie", async () => {
     const regRes = await request(ctx.app.getHttpServer())
       .post("/api/auth/register")

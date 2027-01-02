@@ -57,32 +57,9 @@ export const sidebarGroups: SidebarGroup[] = [
     ],
   },
   {
-    id: "benchmarks",
-    labelKey: "groups.benchmarks",
-    items: [
-      { to: "/benchmarks/inference", icon: Gauge, labelKey: "items.benchmarkInference" },
-      { to: "/benchmarks/capacity", icon: Activity, labelKey: "items.benchmarkCapacity" },
-      { to: "/benchmarks/gateway", icon: Network, labelKey: "items.benchmarkGateway" },
-      {
-        to: "/benchmarks/lb-strategy",
-        icon: Layers,
-        labelKey: "items.benchmarkPrefixCache",
-      },
-      {
-        to: "/benchmarks/engine-kv-cache",
-        icon: Database,
-        labelKey: "items.benchmarkKvCacheStress",
-      },
-      { to: "/benchmarks/agent", icon: Bot, labelKey: "items.benchmarkAgent" },
-      { to: "/benchmarks/omni", icon: AudioWaveform, labelKey: "items.benchmarkOmni" },
-      { to: "/benchmarks/reports", icon: BarChart3, labelKey: "items.endpointReports" },
-      {
-        to: "/benchmarks/compare/saved",
-        icon: FileText,
-        labelKey: "items.compareReports",
-      },
-      { to: "/benchmark-templates", icon: Layers, labelKey: "items.benchmarkTemplates" },
-    ],
+    id: "results",
+    labelKey: "groups.results",
+    items: [{ to: "/results", icon: BarChart3, labelKey: "items.results" }],
   },
   {
     id: "quality-gate",
@@ -133,7 +110,7 @@ export const sidebarGroups: SidebarGroup[] = [
 ];
 
 /** Top-of-rail items rendered ABOVE all groups. Connections is foundational
- * (every playground tab and every benchmark depends on a saved connection),
+ * (every playground tab depends on a saved connection),
  * so promoting it out of the bottom utility area keeps it one click away
  * from anywhere in the app. */
 export const sidebarPrimaryItems: SidebarItem[] = [

@@ -2,13 +2,10 @@ import { z } from "zod";
 
 export const channelTypeSchema = z.enum(["slack", "webhook", "feishu", "dingtalk"]);
 export const eventTypeSchema = z.enum([
-  "benchmark.completed",
-  "benchmark.failed",
   "diagnostics.failed",
   "alert.explained",
   "automation.passed",
   "automation.failed",
-  "automation.regressed",
 ]);
 
 export const createChannelSchema = z.object({

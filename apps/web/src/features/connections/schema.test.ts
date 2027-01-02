@@ -9,7 +9,6 @@ describe("connectionInputSchema", () => {
     model: "qwen-2.5-7b",
     customHeaders: "",
     queryParams: "",
-    tokenizerHfId: "",
     category: "chat" as const,
   };
 
@@ -81,7 +80,6 @@ describe("connectionInputSchema (category + tags)", () => {
     model: "m",
     customHeaders: "",
     queryParams: "",
-    tokenizerHfId: "",
   };
 
   it("requires a category", () => {
@@ -117,7 +115,6 @@ describe("connectionInputEditSchema apiKey refine (edit-mode)", () => {
     model: "qwen-2.5-7b",
     customHeaders: "",
     queryParams: "",
-    tokenizerHfId: "",
     category: "chat" as const,
   };
 
@@ -163,7 +160,6 @@ describe("connectionInputSchema — model-endpoint required fields", () => {
     apiBaseUrl: "http://m:9000",
     customHeaders: "",
     queryParams: "",
-    tokenizerHfId: "",
     tags: [],
   };
 

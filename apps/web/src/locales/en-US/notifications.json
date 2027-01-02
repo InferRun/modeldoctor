@@ -30,12 +30,9 @@
       "urlEditHint": "Leave blank to keep the saved URL; only a new value replaces it.",
       "events": "Events",
       "eventOptions": {
-        "benchmark.completed": "Benchmark completed",
-        "benchmark.failed": "Benchmark failed",
         "diagnostics.failed": "Diagnostics failed",
         "automation.passed": "Deployment gate passed",
-        "automation.failed": "Deployment gate failed",
-        "automation.regressed": "Deployment gate regressed"
+        "automation.failed": "Deployment gate failed"
       },
       "applyToAll": "All connections",
       "applyToAllHint": "Notify this channel when any event fires for any connection (including ones added later)",
@@ -64,12 +61,9 @@
       "eventType": "Event type",
       "connection": "Connection (optional)",
       "events": {
-        "benchmark.completed": "Benchmark completed",
-        "benchmark.failed": "Benchmark failed",
         "diagnostics.failed": "Diagnostics failed",
         "automation.passed": "Deployment gate passed",
-        "automation.failed": "Deployment gate failed",
-        "automation.regressed": "Deployment gate regressed"
+        "automation.failed": "Deployment gate failed"
       }
     },
     "filter": {

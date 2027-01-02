@@ -1,11 +1,11 @@
 {
   "groups": {
     "playground": "Playground",
-    "benchmarks": "基准测试",
     "qualityGate": "质量门",
     "deploymentGate": "部署门禁",
     "diagnostics": "诊断",
-    "dev": "开发工具"
+    "dev": "开发工具",
+    "results": "性能评测"
   },
   "items": {
     "playgroundChat": "对话",
@@ -13,13 +13,6 @@
     "playgroundAudio": "语音",
     "playgroundEmbeddings": "嵌入",
     "playgroundRerank": "重排",
-    "benchmarkInference": "推理性能基准",
-    "benchmarkCapacity": "容量规划",
-    "benchmarkGateway": "网关压测",
-    "benchmarkPrefixCache": "负载均衡策略验证",
-    "endpointReports": "测试洞察",
-    "compareReports": "对比报告",
-    "benchmarkTemplates": "测试模板",
     "qualityGateEvaluations": "评测方案",
     "qualityGateRuns": "评测运行",
     "deploymentGateModels": "模型验收",
@@ -35,8 +28,6 @@
     "logout": "退出登录",
     "devCharts": "图表调试",
     "deploymentRecipes": "部署示例",
-    "benchmarkKvCacheStress": "引擎 KV / 前缀缓存",
-    "benchmarkAgent": "Agent 场景评测",
-    "benchmarkOmni": "Omni 实时性"
+    "results": "评测结果"
   }
 }

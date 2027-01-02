@@ -1,8 +1,7 @@
 # ModelDoctor
 
-Troubleshooting toolkit for model-serving APIs.
+Troubleshoot model-serving APIs, check answer quality and review performance results from the independent InferRun Benchmark Runner.
 
-**Current state:** The NestJS refactor is complete (Phases 0-6). The API is a NestJS 10 app with Prisma-backed Postgres, JWT + refresh-cookie auth, RBAC scaffolding, rate limiting, Terminus health probes, and a Vite-built React SPA served from the same container in production. Frontend tabs: Load Test, E2E Smoke, Request Debug, Connections, Settings; the sidebar's remaining tabs (Soak, Streaming TTFT, Regression, Health Monitor, History) are placeholders for later specs. Connection credentials (API keys the user tests against their own upstreams) are still browser-local `localStorage`; moving them to an encrypted backend store is tracked as a separate spec.
 
 ## Prerequisites
 
@@ -108,55 +107,22 @@ Health check: `GET /api/health` returns 200 with `{"status":"ok","info":{"databa
 | `JWT_REFRESH_EXPIRES_DAYS` | No | `7` | Refresh-token TTL (also the `md_refresh` cookie's Max-Age) |
 | `DISABLE_FIRST_USER_ADMIN` | No | `false` | When `true`, the first user registered is NOT auto-promoted to the `admin` role |
 | `BENCHMARK_DRIVER` | No | `subprocess` | `subprocess` (local guidellm) or `k8s` (creates a `batch/v1/Job`) |
-| `CONNECTION_API_KEY_ENCRYPTION_KEY` | **Yes** (non-test) | — | 32-byte AES-256 key, base64-encoded — encrypts user-supplied benchmark API keys at rest. Also used by the LLM judge provider (`llm_judge_providers.api_key_cipher`). |
-| `BENCHMARK_K8S_NAMESPACE` | No | `modeldoctor-benchmarks` | Namespace where benchmark Jobs and Secrets land (only used when driver is `k8s`) |
-| `BENCHMARK_RUNNER_IMAGE` | **Yes** (driver=`k8s`) | — | Container image for the runner (e.g. `gpustack/benchmark-runner:v0.0.4`) |
-| `BENCHMARK_DEFAULT_MAX_DURATION_SECONDS` | No | `1800` | Default `--max-seconds` cap applied to runs |
+| `CONNECTION_API_KEY_ENCRYPTION_KEY` | **Yes** (non-test) | — | 32-byte AES-256 key, base64-encoded — encrypts user-supplied connection API keys at rest. Also used by the LLM judge provider (`llm_judge_providers.api_key_cipher`). |
 
 In `NODE_ENV=test`, both `DATABASE_URL` and `JWT_ACCESS_SECRET` become optional so unit tests can boot `AppModule` without a real database. The e2e suite sets both itself via `vitest.e2e.config.mts` + testcontainers. Other **Yes** (non-test) keys follow the same rule.
 
-### Benchmark feature local workflows
+## Performance results
 
-The benchmark module launches `gpustack/benchmark-runner` (a guidellm wrapper) either as a Kubernetes Job (`BENCHMARK_DRIVER=k8s`) or as a local subprocess (`BENCHMARK_DRIVER=subprocess`, default).
+Run [InferRun Benchmark Runner](https://github.com/InferRun/benchmark-runner) independently.
+Sign in and open **Results** (/results) to import result.zip or a comparison ZIP (up to 16 MiB).
+The platform validates and stores each nested result in PostgreSQL, deduplicated by owner and SHA-256.
+The latest 100 results include per-point metrics and gate outcomes. Download the original individual ZIP for HTML, CSV and JUnit evidence.
+The comparison wrapper itself is not retained.
 
-**Subprocess workflow** (~90% of dev — no K8s needed):
-
-```bash
-# One-time: install benchmark-runner into a conda env on PATH.
-conda create -n modeldoctor-benchmark-runner python=3.11 -y
-conda activate modeldoctor-benchmark-runner
-pip install -e apps/benchmark-runner
-
-# Confirm the CLI is reachable.
-which benchmark-runner
-
-# Generate secrets, then start the dev server.
-echo "CONNECTION_API_KEY_ENCRYPTION_KEY=$(openssl rand -base64 32)" >> apps/api/.env
-pnpm dev
-```
-
-POST a benchmark via curl (replace `$JWT` with a token from `/auth/login`):
-
-```bash
-curl -X POST http://localhost:3001/api/benchmarks \
-  -H "Authorization: Bearer $JWT" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name": "smoke 1",
-    "profile": "latency",
-    "apiType": "chat",
-    "apiUrl": "https://api.openai.com/v1",
-    "apiKey": "sk-...",
-    "model": "gpt-4o-mini",
-    "datasetName": "random",
-    "datasetInputTokens": 128,
-    "datasetOutputTokens": 64,
-    "requestRate": 1,
-    "totalRequests": 5
-  }'
-```
-
-**k3d workflow** (validates the K8s driver locally): see [`deploy/k8s/README.md`](deploy/k8s/README.md).
+CI can POST a multipart file field named file to /api/inferrun/archives/import with a Bearer token.
+ModelDoctor has no performance scheduler, execution credentials or Kubernetes job permissions.
+Upgrading permanently removes embedded performance runs, templates, baselines, comparisons and related settings.
+Stop any running legacy jobs before upgrading. External buckets and volumes are outside this migration.
 
 ## Repo layout
 
@@ -164,12 +130,11 @@ curl -X POST http://localhost:3001/api/benchmarks \
 modeldoctor/
 ├── apps/
 │   ├── web/                # React + Vite + TS frontend (@modeldoctor/web)
-│   └── api/                # NestJS 10 backend (@modeldoctor/api): auth, load-test, debug-proxy, e2e-test, health
+│   └── api/                # NestJS 10 backend (@modeldoctor/api): auth, debug-proxy, e2e-test, health
 ├── packages/
-│   └── contracts/          # Shared Zod schemas (@modeldoctor/contracts): auth, health, load-test, debug-proxy, errors, ...
+│   └── contracts/          # Shared Zod schemas (@modeldoctor/contracts): auth, health, debug-proxy, errors, ...
 ├── .github/workflows/      # CI: type-check, lint, test, e2e (with postgres service), docker build
 ├── docs/superpowers/       # Specs and implementation plans
-├── tmp/                    # Runtime artifacts (Vegeta request.txt)
 ├── Dockerfile              # Multi-stage (deps → build → runtime, node:20-alpine, pnpm@10)
 ├── .dockerignore
 ├── pnpm-workspace.yaml

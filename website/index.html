@@ -7,7 +7,7 @@
     <title>ModelDoctor | LLM inference benchmarks and diagnostics</title>
     <meta
       name="description"
-      content="Benchmark model serving APIs, diagnose inference bottlenecks, and test answer quality before a rollout. Run ModelDoctor on Docker or Kubernetes."
+      content="Review inference results, diagnose inference bottlenecks, and test answer quality before a rollout. Run ModelDoctor on Docker or Kubernetes."
     />
     <link rel="canonical" href="https://modeldoctor.mcpinfra.net/" />
     <meta property="og:type" content="website" />
@@ -44,7 +44,7 @@
           <a href="#features">Capabilities</a><a href="#report">Benchmarks</a
           ><a href="#quality">Quality gates</a><a href="#deploy">Deployment</a><a href="#faq">FAQ</a>
         </nav>
-        <a class="git btn" href="https://github.com/weetime/modeldoctor" target="_blank" rel="noopener"
+        <a class="git btn" href="https://github.com/InferRun/modeldoctor" target="_blank" rel="noopener"
           ><svg><use href="#github" /></svg>GitHub<svg><use href="#out" /></svg
         ></a>
         <button id="menu" aria-controls="nav" aria-expanded="false" aria-label="Toggle navigation">
@@ -57,9 +57,9 @@
         <div class="wrap intro">
           <div class="copy">
             <div class="tag"><i></i> LLM INFERENCE DIAGNOSTICS</div>
-            <h1>Benchmark LLMs.<br /><em>Catch regressions.</em></h1>
+            <h1>Review LLM runs.<br /><em>Catch regressions.</em></h1>
             <p>
-              Use ModelDoctor to test an inference API under load, pinpoint slow requests, and compare
+              Review independent Benchmark Runner results, diagnose endpoint issues, and compare
               answer quality before rolling out a new model or engine.
             </p>
             <div class="actions">
@@ -76,14 +76,7 @@
       </div>
       <div class="engines">
         <div class="wrap tools">
-          <span>Benchmark runners</span>
-          <b
-            ><svg viewBox="0 0 24 24"><path d="m3 16 6-12 6 12m-9-3 6 7 9-16M4 19l4-8" /></svg
-            >GuideLLM</b
-          >
-          <b
-            ><svg viewBox="0 0 24 24"><path d="m2 4 10 17L22 4h-5l-5 9-5-9z" /></svg>Vegeta</b
-          >
+          <span>Independent Runner tools</span>
           <b
             ><svg viewBox="0 0 24 24">
               <path d="M3 18a10 10 0 1 1 18 0M12 14l6-7M5 13h1m2-6 1 2m3-4v2" />
@@ -133,10 +126,9 @@
           </article>
           <article>
             <svg viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18M8 3v4m8 3v4M6 17v4" /></svg>
-            <h3>Control the workload</h3>
+            <h3>Import performance results</h3>
             <p>
-              Save a benchmark template with the token lengths, traffic pattern, and test duration. Reuse
-              it after a model upgrade so the workload stays the same.
+              Import a Runner ZIP to inspect throughput, latency and the gate outcome at each load point.
             </p>
           </article>
           <article>
@@ -293,8 +285,7 @@
               <h3>Retest when a deployment changes</h3>
               <p>
                 Connect GPUStack to discover deployed models. Configure automatic checks for new
-                revisions, from endpoint diagnostics and answer quality to a benchmark against the
-                previous baseline.
+                revisions, including endpoint diagnostics and answer quality checks.
               </p>
             </article>
             <article>
@@ -320,17 +311,17 @@
         <div class="deploy-grid">
           <div>
             <p>
-              Choose a single host or a Kubernetes cluster. The commands use pinned Linux images for
-              AMD64 and ARM64. GuideLLM and Vegeta are enabled by default.
+              Deploy the platform with Helm or prepare a package for an offline cluster.
+              Run performance tests separately with InferRun Benchmark Runner.
             </p>
             <div class="choice" role="group" aria-label="Deployment method">
-              <button aria-pressed="true">Docker Compose</button
+              <button aria-pressed="true">Offline</button
               ><button aria-pressed="false">Kubernetes</button>
             </div>
             <p id="requirements"></p>
             <a
               class="link"
-              href="https://github.com/weetime/modeldoctor/blob/daff8e97/deploy/compose/README.md"
+              href="https://github.com/InferRun/modeldoctor/blob/main/deploy/charts/modeldoctor/README.md"
               target="_blank"
               rel="noopener"
               >Full setup guide (in Chinese) <svg><use href="#out" /></svg
@@ -366,16 +357,12 @@
             <p>
               Use an OpenAI-compatible chat endpoint for text inference benchmarks. Functional probes
               also cover vision, speech synthesis, transcription, embeddings, reranking, and image
-              generation. Each benchmark runner supports a different subset of workloads.
+              generation. Use the independent Runner for performance tests.
             </p>
           </details>
           <details>
-            <summary>How do I enable all four runners?</summary>
-            <p>
-              For a fresh Docker install, set
-              <code>export MD_TOOLS=guidellm,vegeta,aiperf,evalscope</code> before running the installer.
-              For Kubernetes, list the four tools under <code>benchmarks.enabledTools</code> in your Helm
-              values file.
+            <summary>Where do performance tests run?</summary>
+            <p>Run InferRun Benchmark Runner in your test environment. Import result.zip into ModelDoctor or upload it from CI.
             </p>
           </details>
           <details>
@@ -408,7 +395,7 @@
     <footer>
       <div class="wrap">
         <a class="brand" href="#top"><img src="mark.svg" width="30" height="30" alt="" />ModelDoctor</a
-        ><a href="https://github.com/weetime/modeldoctor/issues" target="_blank" rel="noopener"
+        ><a href="https://github.com/InferRun/modeldoctor/issues" target="_blank" rel="noopener"
           >Report an issue ↗</a
         ><a href="#top">Back to top ↑</a>
       </div>

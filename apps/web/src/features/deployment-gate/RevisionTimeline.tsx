@@ -47,44 +47,10 @@ function RunCard({ run, onCancel }: { run: AutomationRunPublic; onCancel: (id: s
       {run.summary?.gateWarning && (
         <p className="text-xs text-amber-600">{t("detail.gateWarning")}</p>
       )}
-      {run.summary?.baselineEstablished && (
-        <p className="text-xs text-muted-foreground">
-          {t("detail.regression.baselineEstablished")}
-        </p>
-      )}
-      {run.summary?.regression &&
-        !run.summary.regression.compared &&
-        !run.summary.baselineEstablished && (
-          <p className="text-xs text-muted-foreground">
-            {t("detail.regression.notCompared", { reason: run.summary.regression.reason ?? "" })}
-          </p>
-        )}
-      {run.summary?.regression?.compared && (
-        <table className="text-xs">
-          <tbody>
-            {run.summary.regression.metrics.map((m) => (
-              <tr key={m.metric} className={m.exceeded ? "text-destructive" : ""}>
-                <td className="pr-4">{t(`detail.regression.metric.${m.metric}`)}</td>
-                <td className="pr-4 font-mono">
-                  {fmt(m.baseline)} → {fmt(m.current)}
-                </td>
-                <td className="font-mono">
-                  {m.changePct === null ? "—" : `${m.changePct.toFixed(1)}%`}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
       <div className="flex gap-3 text-xs">
         {run.evaluationRunId && (
           <Link className="hover:underline" to={`/quality-gate/runs/${run.evaluationRunId}`}>
             {t("detail.links.evaluation")}
-          </Link>
-        )}
-        {run.benchmarkId && (
-          <Link className="hover:underline" to={`/benchmarks/${run.benchmarkId}`}>
-            {t("detail.links.benchmark")}
           </Link>
         )}
       </div>
