@@ -67,7 +67,7 @@ import { UsersModule } from "./modules/users/users.module.js";
             // apps/api/dist/main.js is invoked from repo root via `pnpm start`,
             // so cwd === repo root → apps/web/dist is the correct target.
             rootPath: path.resolve(process.cwd(), "apps/web/dist"),
-            exclude: ["/api/(.*)", "/api/docs", "/api/docs-json"],
+            exclude: ["/api{/*path}"],
           },
         ];
       },

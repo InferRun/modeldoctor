@@ -40,3 +40,13 @@ spec:
           echo "HTTP $code"; cat /tmp/body; echo
           test "$code" = "200"
           grep -q '"status":"ok"' /tmp/body
+          base=http://{{ include "modeldoctor.fullname" . }}:{{ .Values.service.port }}
+          for route in login results; do
+            code=$(curl -sS -o /tmp/body -w '%{http_code}' "$base/$route")
+            echo "/$route HTTP $code"
+            test "$code" = 200
+            grep -q 'id="root"' /tmp/body
+          done
+          code=$(curl -sS -o /tmp/body -w '%{http_code}' "$base/api/nonexistent-health-probe")
+          echo "Unknown API route HTTP $code"
+          test "$code" = 404
